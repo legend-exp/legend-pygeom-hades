@@ -49,7 +49,8 @@ def place_lead_castle(
     (``legend``, with port and sliding door) or the castle of the GERDA era
     (``gerda``, with a copper plate between base and top block). The inner
     cavity goes through the whole height of the base, and the port through the
-    whole front wall. z points down.
+    whole front wall, from the bottom face of the base up to the port height.
+    z points down. The boxes cut out of the base extend past its faces.
     """
     base = castle.base
     inner = castle.inner_cavity
@@ -57,18 +58,20 @@ def place_lead_castle(
         "castle_lead_inner_cavity",
         inner.width_in_mm,
         inner.depth_in_mm,
-        base.height_in_mm,
+        2 * base.height_in_mm,
         registry,
     )
 
     if "front" in castle:
-        # the cavity is the inner cavity plus the port in the front (+y) wall
+        # the cavity is the inner cavity plus the port in the front (+y) wall.
+        # The port box reaches half a wall into the inner cavity and in front
+        # of the base, and down to one port height below the base
         wall = (base.depth_in_mm - inner.depth_in_mm) / 2
         port = geant4.solid.Box(
             "castle_lead_port",
             castle.cavity.width_in_mm,
-            wall,
-            castle.cavity.height_in_mm,
+            2 * wall,
+            2 * castle.cavity.height_in_mm,
             registry,
         )
         cavity = geant4.solid.Union(
@@ -80,7 +83,7 @@ def place_lead_castle(
                 [
                     0,
                     (inner.depth_in_mm + wall) / 2,
-                    (base.height_in_mm - castle.cavity.height_in_mm) / 2,
+                    base.height_in_mm / 2,
                 ],
             ],
             registry,
@@ -103,7 +106,7 @@ def place_lead_castle(
                 [
                     0,
                     0,
-                    -(base.height_in_mm + castle.top.height_in_mm) / 2 - 0.01,
+                    -(base.height_in_mm + castle.top.height_in_mm) / 2 + 0.01,
                 ],
             ],
             registry,
