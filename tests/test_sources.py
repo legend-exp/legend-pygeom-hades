@@ -1,11 +1,26 @@
 from __future__ import annotations
 
+import logging
+
+import numpy as np
 import pytest
 from dbetto import AttrsDict
-from pyg4ometry import geant4
+from pyg4ometry import geant4, transformation
 
 from pygeomhades.materials import HadesMaterialRegistry
-from pygeomhades.sources import make_th_plates, scanning_axis_in_mm, source_xyz
+from pygeomhades.metadata import (
+    PublicHadesMetadataProxy,
+    parse_measurement,
+)
+from pygeomhades.sources import (
+    make_th_plates,
+    place_source,
+    scanning_axis_in_mm,
+    source_xyz,
+    top_stack,
+)
+
+HARDWARE = PublicHadesMetadataProxy().hardware
 
 
 def test_make_th_plates():
@@ -82,3 +97,89 @@ def test_scanning_axis_in_mm_missing():
     assert scanning_axis_in_mm(hardware, "V07302A", None) == 66.0
     assert scanning_axis_in_mm(hardware, "V99999A", "c1") == 66.0
     assert scanning_axis_in_mm(AttrsDict({"setup": {}}), "V07302A", "c1") == 66.0
+
+
+def _active_position(lv, rotation, position):
+    for pv in lv.daughterVolumes:
+        pv_position = rotation @ np.array(pv.position.eval()) + position
+        if pv.name == "source_active":
+            return pv_position
+        pv_rotation = rotation @ transformation.tbxyz2matrix(pv.rotation.eval())
+        found = _active_position(pv.logicalVolume, pv_rotation, pv_position)
+        if found is not None:
+            return found
+    return None
+
+
+def _place_top_source(source_type: str, stack: AttrsDict, z: float) -> np.ndarray:
+    reg = geant4.Registry()
+    world = geant4.LogicalVolume(
+        geant4.solid.Box("world", 2000, 2000, 2000, reg), "G4_AIR", "world", reg
+    )
+    pos = AttrsDict({"phi_in_deg": 0.0, "r_in_mm": 0.0, "z_in_mm": z})
+    place_source(
+        HARDWARE,
+        source_type,
+        "top",
+        pos,
+        world,
+        reg,
+        HadesMaterialRegistry(reg),
+        stack=stack,
+    )
+    return _active_position(world, np.eye(3), np.zeros(3))
+
+
+@pytest.mark.parametrize(
+    ("measurement", "z", "pieces"),
+    [
+        ("ba_HS4_top_dlt", 81.0, ["top_pl0", "top_pl1"]),
+        ("ba_HS4_top_dlt", 198.0, ["top_pl0", "top_pl4"]),
+        ("co_HS5_top_dlt", 38.0, ["top_pl0"]),
+        ("co_HS5_top_dlt", 198.0, ["top_pl0", "top_pl4"]),
+        ("co_HS5_top_hvs", 81.0, ["top_pl0", "top_pl1"]),
+        ("am_HS6_top_dlt", 19.8, ["top_pl0", "top_pl4"]),
+    ],
+)
+def test_top_stack(measurement: str, z: float, pieces: list[str]):
+    source_type = parse_measurement(measurement).source
+    stack = top_stack(HARDWARE.source_holders, measurement, source_type, z)
+    assert list(stack["pieces"]) == pieces
+
+
+def test_top_stack_not_listed(caplog):
+    stack = top_stack(HARDWARE.source_holders, "th_HS2_top_new", "th_HS2", 41.0)
+    assert list(stack["pieces"]) == ["top_pl0"]
+    assert "no source holder stack" in caplog.text
+    assert top_stack(HARDWARE.source_holders, "am_HS1_top_dlt", "am_HS1", 10.0) is None
+
+
+# expected heights from the drawn pieces: PL0 top at 38 mm, PL1 adds 40.1 mm,
+# PL4 160 mm, the plate lip 2 mm, the pocket is 1.5 mm deep; Co/Ba centred in
+# their 3 mm ring, Th 3.5 mm above the copper base on the 2 mm lead plates,
+# Am-HS6 in a 2.02 mm pocket of a plate without lip
+@pytest.mark.parametrize(
+    ("measurement", "z", "height"),
+    [
+        ("co_HS5_top_hvs", 38.0, 40.0),
+        ("th_HS2_top_psa", 38.0, 44.0),
+        ("th_HS2_top_psa", 78.0, 84.1),
+        ("ba_HS4_top_dlt", 81.0, 80.1),
+        ("ba_HS4_top_dlt", 198.0, 200.0),
+        ("am_HS6_top_dlt", 198.0, 197.0),
+    ],
+)
+def test_top_source_height(measurement: str, z: float, height: float):
+    source_type = parse_measurement(measurement).source
+    stack = top_stack(HARDWARE.source_holders, measurement, source_type, z)
+    # the active part, placed through its capsule, holder or envelope, is on the
+    # cryostat axis at that height (z points down from the cryostat top)
+    active = _place_top_source(source_type, stack, z)
+    assert active == pytest.approx([0, 0, -height], abs=0.02)
+
+
+def test_top_source_height_warning(caplog):
+    stack = top_stack(HARDWARE.source_holders, "co_HS5_top_hvs", "co_HS5", 38.0)
+    with caplog.at_level(logging.WARNING):
+        _place_top_source("co_HS5", stack, 46.0)
+    assert "z_in_mm is 46.0 mm" in caplog.text

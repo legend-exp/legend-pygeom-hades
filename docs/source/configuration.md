@@ -99,6 +99,25 @@ Such a file is given with `--config`, or its fields are passed to
 `run_key` reads the private `hades-metadata` and does not work with the public
 geometry.
 
+## Source position on the static tables (top)
+
+The Th-228, Ba-133, Co-60 and Am-241 (HS6) sources sit on a stack of acrylic
+pieces on the cryostat top: a base (PL0) that fits over the endcap, an optional
+extension (PL1, about 4 cm, or PL4, 16 cm) and a plate with a pocket for the
+source. The stack of each measurement is given by
+`hardware/source_holders/top_stacks` in `hades-metadata`, and the source height
+follows from the pieces, not from `z_in_mm`. If a measurement has several stacks
+(e.g. `ba_HS4_top_dlt`, at about 80 and 200 mm), `z_in_mm` selects the one whose
+top is closest to it. The program logs a warning if the height of the active
+part of the source, above the top of the aluminium endcap, differs from
+`z_in_mm` by more than 5 mm.
+
+All pieces are acrylic, so the stack is built as one volume,
+`source_holder_pmma`. The steps and spigots that join the pieces are not built:
+the walls have the diameters of the base. The 114.3 mm cryostats get the pieces
+of the standard 101.6 mm cryostat, with a warning, because their base is not
+documented.
+
 ## Source position on the scanning table
 
 The `am_HS1` source sits in a collimator on the arm of the scanning table. The

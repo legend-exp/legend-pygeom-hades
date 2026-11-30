@@ -20,5 +20,4 @@ offset_height_in_mm:
   top: 0.0
   lat: 18.0
 source_holder:
-  top: top
   lat: lat

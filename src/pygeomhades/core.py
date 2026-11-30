@@ -32,7 +32,7 @@ from .metadata import (
 )
 from .plot import get_profile
 from .solids import SAFETY_GAP_IN_MM, place
-from .sources import place_source, scanning_axis_in_mm
+from .sources import place_source, scanning_axis_in_mm, top_stack
 
 log = logging.getLogger(__name__)
 
@@ -87,7 +87,10 @@ def construct(
       :func:`.sources.scanning_axis_in_mm`).
       For lateral scans on the scanning table, ``r_in_mm`` is the gap between
       the collimator and the side of the endcap, and ``z_in_mm`` the position of
-      the arm (see :func:`.sources.place_source`).
+      the arm (see :func:`.sources.place_source`). For top runs on the static
+      tables, the source sits on the source holder stack of the measurement
+      (``hardware/source_holders/top_stacks``, see :func:`.sources.top_stack`),
+      and ``z_in_mm`` is only checked against the source height.
     public_geometry
       if true, uses the public geometry metadata instead of the LEGEND-internal
       legend-metadata. Not possible with ``run_key``.
@@ -275,6 +278,24 @@ def construct(
             )
             log.warning(msg)
 
+        # the top sources other than am_HS1 sit on a stack of holder pieces
+        stack = None
+        if position == "top":
+            holders = hmeta.hardware.source_holders
+            stack = top_stack(
+                holders, config.measurement, source_type, source_position.z_in_mm
+            )
+            if (
+                stack is not None
+                and cryostat.width_in_mm
+                > holders[stack["pieces"][0]].recess_width_in_mm
+            ):
+                log.warning(
+                    "the top source holder of the %s mm cryostat is not documented "
+                    "(hades-metadata#10), building the one of the standard cryostat",
+                    cryostat.width_in_mm,
+                )
+
         place_source(
             hmeta.hardware,
             source_type,
@@ -285,6 +306,7 @@ def construct(
             mats,
             axis_in_mm=axis_in_mm,
             lateral_scan=lateral_scan,
+            stack=stack,
         )
 
     # the static tables have a lead castle standing on the bottom plate

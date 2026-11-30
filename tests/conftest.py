@@ -82,12 +82,21 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
         return configs
 
     # the first run of each measurement for every detector in hades-metadata:
-    # Th top and lateral, Am lateral scan, background and K (no source built)
+    # Th top and lateral, Am lateral scan, Ba, Co and Am top on their holder
+    # stacks, background and K (no source built)
     hardware = Path(HadesMetadata(lazy=True).__path__) / "hardware"
     conf_dir = hardware / "configuration"
+    top_stacks = utils.load_dict(str(hardware / "source_holders" / "top_stacks.yaml"))
     for det in sorted(p.stem for p in (hardware / "cryostat").glob("*.yaml")):
         cryostat = utils.load_dict(str(hardware / "cryostat" / f"{det}.yaml"))
-        for meas in (*measurements, "bkg", "k_HS7_top_bnn"):
+        for meas in (
+            *measurements,
+            "ba_HS4_top_dlt",
+            "co_HS5_top_dlt",
+            "am_HS6_top_dlt",
+            "bkg",
+            "k_HS7_top_bnn",
+        ):
             files = sorted(conf_dir.glob(f"{det}/*/{meas}.yaml"))
             if not files:
                 continue
@@ -96,11 +105,11 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
             run_key = f"{det}-{files[0].parent.name}-{meas}-{run}"
 
             reason = None
-            # the known failures come from the Th source holders
-            if (
-                meas.startswith("th_HS2")
-                and cryostat["cryostat"]["width_in_mm"] == 114.3
-            ):
+            # the known failures come from the source holders: the top stacks
+            # and the lateral ring
+            if (meas in top_stacks or meas == "th_HS2_lat_psa") and cryostat[
+                "cryostat"
+            ]["width_in_mm"] == 114.3:
                 reason = "source holder overlaps the 114.3 mm cryostat (legend-exp/hades-metadata#10)"
             elif (
                 meas == "th_HS2_lat_psa"

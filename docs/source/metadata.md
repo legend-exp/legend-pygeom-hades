@@ -38,9 +38,10 @@ diameter.
 - `setup/table_exceptions`: runs whose table is not the one given by their card
   interface.
 - `sources/<source>`: the radioactive sources (e.g. `th_HS2`) with their
-  capsules and collimators. `source_holder` names the source holder used in each
-  measurement position (`top` or `lat`).
-- `source_holders/<name>`: the acrylic source holders.
+  capsules and collimators. `source_holder` names the lateral source holder.
+- `source_holders/<name>`: the acrylic source holders: the lateral ring, and the
+  pieces of the top holder stacks (`top_pl0`, `top_pl1`, `top_pl4`, the plates).
+  `source_holders/top_stacks` gives the stacks used for each top measurement.
 
 ## Public dummy geometry
 

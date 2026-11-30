@@ -1,0 +1,34 @@
+co_HS5_top_hvs:
+  - pieces: [top_pl0]
+    plate: top_plate
+  - pieces: [top_pl0, top_pl1]
+    plate: top_plate
+  - pieces: [top_pl0, top_pl4]
+    plate: top_plate
+th_HS2_top_psa:
+  - pieces: [top_pl0]
+    plate: top_plate
+  - pieces: [top_pl0, top_pl1]
+    plate: top_plate
+co_HS5_top_dlt:
+  - pieces: [top_pl0, top_pl4]
+    plate: top_plate
+  - pieces: [top_pl0]
+    plate: top_plate
+ba_HS4_top_dlt:
+  - pieces: [top_pl0, top_pl4]
+    plate: top_plate
+  - pieces: [top_pl0, top_pl1]
+    plate: top_plate
+am_HS6_top_dlt:
+  - pieces: [top_pl0, top_pl4]
+    plate: top_plate_am_HS6
+th_HS2_top_hvs:
+  - pieces: [top_pl0]
+    plate: top_plate
+ba_HS4_top_hvs:
+  - pieces: [top_pl0]
+    plate: top_plate
+am_HS6_top_hvs:
+  - pieces: [top_pl0, top_pl4]
+    plate: top_plate_am_HS6
