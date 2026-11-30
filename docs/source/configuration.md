@@ -16,6 +16,10 @@ source_position: # the source position, no source is built without it
   z_in_mm: 38.0
 ```
 
+For background runs (`measurement: bkg`), no source is built. A source that is
+not described in `hardware/sources` of `hades-metadata` (e.g. `k_HS7`,
+`pulser_HS8`) is also left out, with a warning. The other volumes are built.
+
 The run configurations in `hardware/configuration` of `hades-metadata` have this
 format (with additional fields) and can be used directly. They are stored as
 `<detector>/<campaign>/<measurement>.yaml`, and each file holds all runs of one
