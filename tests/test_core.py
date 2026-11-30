@@ -208,6 +208,39 @@ def test_table_from_card(detector: str, card: str, castle: bool):
 
 
 @pytest.mark.parametrize(
+    ("card", "castle"),
+    [("efb1", True), ("efb3", False)],
+)
+def test_bkg(card: str, castle: bool):
+    config = AttrsDict(
+        {
+            "detector": "V07302A",
+            "measurement": "bkg",
+            "daq_settings": {"flashcam": {"card_interface": card}},
+        }
+    )
+    reg = construct(config, public_geometry=public_geom)
+    assert "source_active" not in reg.physicalVolumeDict
+    assert ("castle_lead" in reg.physicalVolumeDict) == castle
+
+
+@pytest.mark.parametrize("measurement", ["k_HS7_top_bnn", "pulser_HS8_top_pz"])
+def test_undescribed_source(measurement: str, caplog):
+    config = AttrsDict(
+        {
+            "detector": "V07302A",
+            "measurement": measurement,
+            "daq_settings": {"flashcam": {"card_interface": "efb1"}},
+            "source_position": {"phi_in_deg": 0.0, "r_in_mm": 0.0, "z_in_mm": 0.0},
+        }
+    )
+    reg = construct(config, public_geometry=public_geom)
+    assert "not described" in caplog.text
+    assert "source_active" not in reg.physicalVolumeDict
+    assert "castle_lead" in reg.physicalVolumeDict
+
+
+@pytest.mark.parametrize(
     ("extra", "castle"),
     [
         ({}, True),

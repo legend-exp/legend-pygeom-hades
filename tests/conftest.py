@@ -74,19 +74,20 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
 
     if public_geom:
         for det in PublicHadesMetadataProxy().hardware.cryostat.keys():  # noqa: SIM118
-            for meas in measurements:
+            for meas in (*measurements, "bkg"):
                 configs[f"{det}-{meas}"] = (
                     AttrsDict(configs[f"dummy-{meas}"][0] | {"detector": det}),
                     None,
                 )
         return configs
 
-    # the first Th top and lateral run of every detector in hades-metadata
+    # the first Th top and lateral run of every detector in hades-metadata, plus
+    # runs without source description (background and K)
     hardware = Path(HadesMetadata(lazy=True).__path__) / "hardware"
     conf_dir = hardware / "configuration"
     for det in sorted(p.stem for p in (hardware / "cryostat").glob("*.yaml")):
         cryostat = utils.load_dict(str(hardware / "cryostat" / f"{det}.yaml"))
-        for meas in measurements:
+        for meas in (*measurements, "bkg", "k_HS7_top_bnn"):
             files = sorted(conf_dir.glob(f"{det}/*/{meas}.yaml"))
             if not files:
                 continue
@@ -95,7 +96,9 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
             run_key = f"{det}-{files[0].parent.name}-{meas}-{run}"
 
             reason = None
-            if cryostat["cryostat"]["width_in_mm"] == 114.3:
+            if meas in ("bkg", "k_HS7_top_bnn"):
+                pass  # no source holder is built
+            elif cryostat["cryostat"]["width_in_mm"] == 114.3:
                 reason = "source holder overlaps the 114.3 mm cryostat (legend-exp/hades-metadata#10)"
             elif "lat" in meas and runs[run]["source_position"]["r_in_mm"] != 0:
                 reason = "lateral source with r_in_mm != 0 (legend-exp/legend-pygeom-hades#24)"

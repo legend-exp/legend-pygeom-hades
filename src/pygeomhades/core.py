@@ -79,7 +79,9 @@ def construct(
       except for the runs listed in ``hardware/setup/table_exceptions``. The
       lead castle of the table is taken at ``run_start_time`` (format
       ``YYMMDDTHHMMSS``), or for the current setup if it is missing.
-      Without ``source_position``, no source is built. For top scans on the
+      Without ``source_position``, no source is built. This is the case for
+      background runs (measurement ``bkg``). A source that is not described in
+      ``hardware/sources`` is also not built, with a warning. For top scans on the
       scanning table, ``r_in_mm`` is the arm position and the cryostat axis is
       taken from the ``am_HS1_top_dlt`` runs of ``campaign`` (see
       :func:`.sources.scanning_axis_in_mm`).
@@ -232,7 +234,18 @@ def construct(
     setup = hmeta.hardware.setup
     table = measurement_table(setup, config)
 
+    source_described = True
     if source_position is not None:
+        try:
+            hmeta.hardware.sources[source_type]
+        except (FileNotFoundError, KeyError):
+            source_described = False
+            log.warning(
+                "source %s is not described in hardware/sources, building the geometry without it",
+                source_type,
+            )
+
+    if source_position is not None and source_described:
         # on the scanning table, r of top scans is the position of the arm
         axis_in_mm = 0.0
         if table == "scanning" and position == "top":
