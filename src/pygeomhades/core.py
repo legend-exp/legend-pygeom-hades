@@ -85,6 +85,9 @@ def construct(
       scanning table, ``r_in_mm`` is the arm position and the cryostat axis is
       taken from the ``am_HS1_top_dlt`` runs of ``campaign`` (see
       :func:`.sources.scanning_axis_in_mm`).
+      For lateral scans on the scanning table, ``r_in_mm`` is the gap between
+      the collimator and the side of the endcap, and ``z_in_mm`` the position of
+      the arm (see :func:`.sources.place_source`).
     public_geometry
       if true, uses the public geometry metadata instead of the LEGEND-internal
       legend-metadata. Not possible with ``run_key``.
@@ -248,16 +251,27 @@ def construct(
     if source_position is not None and source_described:
         # on the scanning table, r of top scans is the position of the arm
         axis_in_mm = 0.0
+        lateral_scan = None
         if table == "scanning" and position == "top":
             axis_in_mm = scanning_axis_in_mm(
                 hmeta.hardware, hpge_name, config.get("campaign")
             )
         elif table == "scanning":
+            # z of lateral scans is the arm position. HADES elog 26 (V02160B):
+            # z = 225 mm puts the source 2 mm above the crystal, which is 7 mm
+            # below the cryostat top, so the source is 5 mm below the top. The
+            # same arm offset is assumed for all detectors (not validated)
+            lateral_scan = AttrsDict(
+                {
+                    "endcap_radius_in_mm": cryostat.width_in_mm / 2,
+                    "arm_offset_in_mm": 220.0,
+                }
+            )
             msg = (
-                "lateral scans on the scanning table are not implemented: r (gap "
-                "between collimator and endcap side) is taken as the distance from "
-                "the cryostat axis and z (arm position) as the depth below the "
-                "cryostat top"
+                "placement of lateral scans on the scanning table: the depth of "
+                "the source below the cryostat top is z - 220 mm, calibrated "
+                "only on V02160B (HADES elog 26) and not validated for other "
+                "detectors"
             )
             log.warning(msg)
 
@@ -270,6 +284,7 @@ def construct(
             reg,
             mats,
             axis_in_mm=axis_in_mm,
+            lateral_scan=lateral_scan,
         )
 
     # the static tables have a lead castle standing on the bottom plate

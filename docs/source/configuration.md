@@ -98,3 +98,25 @@ Such a file is given with `--config`, or its fields are passed to
 `pygeomhades.core.construct` in Python. Like the lookup on the command line,
 `run_key` reads the private `hades-metadata` and does not work with the public
 geometry.
+
+## Source position on the scanning table
+
+The `am_HS1` source sits in a collimator on the arm of the scanning table. The
+meaning of `source_position` depends on the scan:
+
+- `top` scans: `r_in_mm` is the position of the arm, not the distance from the
+  cryostat axis. The axis is taken from the `am_HS1_top_dlt` runs of the
+  detector campaign, or assumed at 66 mm if there are none. `z_in_mm` is the gap
+  between the collimator and the top of the cryostat.
+- `lat` scans: the collimator stands beside the cryostat on the +y side, with
+  the beam pointing to the cryostat axis. `r_in_mm` is the gap between the
+  collimator and the side of the aluminium endcap. `z_in_mm` is the position of
+  the arm along the cryostat, and larger values move the source down. The beam
+  axis is at the depth `z_in_mm - 220 mm` below the cryostat top. `phi_in_deg`
+  has no effect.
+
+The offset of 220 mm comes from one measurement only: for V02160B, `z_in_mm` =
+225 mm puts the source 2 mm above the top of the crystal (HADES elog 26), which
+is 5 mm below the cryostat top. The same offset is assumed for all detectors and
+campaigns. The placement of lateral scans of other detectors is not validated,
+and the program logs a warning.

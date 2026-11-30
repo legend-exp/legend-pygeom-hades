@@ -377,12 +377,19 @@ def place_source(
     registry: geant4.Registry,
     materials: HadesMaterialRegistry,
     axis_in_mm: float = 0.0,
+    lateral_scan: AttrsDict | None = None,
 ) -> None:
     """Build the source of a run with its source holder and place them in `mother_lv`.
 
     `hardware` is the ``hardware`` folder of hades-metadata. The origin of
     `mother_lv` is at the cryostat top, with z pointing down. `axis_in_mm` is the
     value of r on the cryostat axis (see :func:`source_xyz`).
+
+    For an ``am_HS1`` lateral scan on the scanning table, `lateral_scan` has the
+    keys ``endcap_radius_in_mm`` and ``arm_offset_in_mm``. r is then the gap
+    between the collimator and the side of the endcap. The beam axis of the
+    collimator is horizontal, at the depth z - ``arm_offset_in_mm`` below the
+    cryostat top, and points to the cryostat axis from the +y side.
     """
     if source_type not in ["am_HS1", "th_HS2"] and position == "lat":
         msg = f"lateral position not implemented for source type {source_type}"
@@ -399,7 +406,16 @@ def place_source(
     source_y = y
     lateral_th = source_type == "th_HS2" and position == "lat"
 
-    if source_type == "am_HS1":
+    if lateral_scan is not None:
+        x = 0.0
+        source_y = (
+            lateral_scan.endcap_radius_in_mm
+            + source_position.r_in_mm
+            + SAFETY_GAP_IN_MM
+            + source.collimator.height_in_mm / 2
+        )
+        source_z = z - lateral_scan.arm_offset_in_mm
+    elif source_type == "am_HS1":
         source_z = -(z + source.collimator.height_in_mm / 2)
     elif lateral_th:
         source_y = (
@@ -435,7 +451,9 @@ def place_source(
         x=x,
         y=source_y,
         z=source_z,
-        rotation=(-np.pi / 2, 0, 0) if lateral_th else (0, 0, 0),
+        rotation=(-np.pi / 2 if lateral_th else np.pi / 2, 0, 0)
+        if lateral_th or lateral_scan is not None
+        else (0, 0, 0),
     )
 
     if source_holder is not None:
