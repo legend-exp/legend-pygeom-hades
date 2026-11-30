@@ -70,7 +70,7 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
         f"dummy-{meas}": (AttrsDict(next(iter(runs.values()))), None)
         for meas, runs in TextDB(Path(__file__).parent / "dummy_prod" / "c1").items()
     }
-    measurements = ("th_HS2_top_psa", "th_HS2_lat_psa")
+    measurements = ("th_HS2_top_psa", "th_HS2_lat_psa", "am_HS1_lat_dlt")
 
     if public_geom:
         for det in PublicHadesMetadataProxy().hardware.cryostat.keys():  # noqa: SIM118
@@ -81,8 +81,8 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
                 )
         return configs
 
-    # the first Th top and lateral run of every detector in hades-metadata, plus
-    # runs without source description (background and K)
+    # the first run of each measurement for every detector in hades-metadata:
+    # Th top and lateral, Am lateral scan, background and K (no source built)
     hardware = Path(HadesMetadata(lazy=True).__path__) / "hardware"
     conf_dir = hardware / "configuration"
     for det in sorted(p.stem for p in (hardware / "cryostat").glob("*.yaml")):
@@ -96,11 +96,16 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
             run_key = f"{det}-{files[0].parent.name}-{meas}-{run}"
 
             reason = None
-            if meas in ("bkg", "k_HS7_top_bnn"):
-                pass  # no source holder is built
-            elif cryostat["cryostat"]["width_in_mm"] == 114.3:
+            # the known failures come from the Th source holders
+            if (
+                meas.startswith("th_HS2")
+                and cryostat["cryostat"]["width_in_mm"] == 114.3
+            ):
                 reason = "source holder overlaps the 114.3 mm cryostat (legend-exp/hades-metadata#10)"
-            elif "lat" in meas and runs[run]["source_position"]["r_in_mm"] != 0:
+            elif (
+                meas == "th_HS2_lat_psa"
+                and runs[run]["source_position"]["r_in_mm"] != 0
+            ):
                 reason = "lateral source with r_in_mm != 0 (legend-exp/legend-pygeom-hades#24)"
 
             configs[run_key] = (AttrsDict({"run_key": run_key}), reason)

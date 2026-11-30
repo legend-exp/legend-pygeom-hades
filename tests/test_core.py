@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 
+import numpy as np
 import pygeomtools
 import pytest
 from dbetto import AttrsDict
@@ -296,6 +297,43 @@ def test_am_hs1_top_source_x(card: str, x: float):
     pos = reg.physicalVolumeDict["source_collimator_copper"].position.eval()
     assert pos[0] == pytest.approx(x)
     assert pos[1] == pytest.approx(0)
+
+
+def test_am_hs1_lateral_scan():
+    config = AttrsDict(
+        {
+            "detector": "V02160B",
+            "campaign": "c1",
+            "measurement": "am_HS1_lat_dlt",
+            "daq_settings": {"flashcam": {"card_interface": "efb3"}},
+            "source_position": {"phi_in_deg": 0.0, "r_in_mm": 4.0, "z_in_mm": 225.0},
+        }
+    )
+    reg = construct(config, public_geometry=public_geom)
+    pvs = reg.physicalVolumeDict
+    collimator = pvs["source_collimator_copper"]
+    x, y, z = collimator.position.eval()
+
+    meta = (PublicHadesMetadataProxy() if public_geom else HadesMetadata()).hardware
+    cryostat = meta.cryostat["V02160B"]
+    height = collimator.logicalVolume.solid.pZ
+
+    # the beam of the collimator points to the cryostat axis (-y)
+    assert collimator.rotation.eval()[0] == pytest.approx(np.pi / 2)
+    assert x == pytest.approx(0)
+    face = y - height / 2
+    assert face == pytest.approx(cryostat.cryostat.width_in_mm / 2 + 4, abs=1e-3)
+
+    # 2 mm above the crystal front face of V02160B (HADES elog 26)
+    assert z == pytest.approx(5.0)
+    if not public_geom:
+        assert cryostat.detector.position_in_mm - z == pytest.approx(2.0)
+
+    # larger z moves the source down
+    config.source_position.z_in_mm = 235.0
+    reg = construct(config, public_geometry=public_geom)
+    z_down = reg.physicalVolumeDict["source_collimator_copper"].position.eval()[2]
+    assert z_down == pytest.approx(z + 10)
 
 
 @pytest.mark.parametrize(
