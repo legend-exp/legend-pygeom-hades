@@ -64,10 +64,10 @@ def metadatas():
     return LegendMetadata(), HadesMetadata()
 
 
-def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
-    """Return the geometries checked with remage and their known-failure reason, by test ID."""
-    configs: dict[str, tuple[AttrsDict, str | None]] = {
-        f"dummy-{meas}": (AttrsDict(next(iter(runs.values()))), None)
+def _geometry_configs() -> dict[str, AttrsDict]:
+    """Return the configurations of the geometries checked with remage, by test ID."""
+    configs: dict[str, AttrsDict] = {
+        f"dummy-{meas}": AttrsDict(next(iter(runs.values())))
         for meas, runs in TextDB(Path(__file__).parent / "dummy_prod" / "c1").items()
     }
     measurements = ("th_HS2_top_psa", "th_HS2_lat_psa", "am_HS1_lat_dlt")
@@ -75,9 +75,8 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
     if public_geom:
         for det in PublicHadesMetadataProxy().hardware.cryostat.keys():  # noqa: SIM118
             for meas in (*measurements, "bkg"):
-                configs[f"{det}-{meas}"] = (
-                    AttrsDict(configs[f"dummy-{meas}"][0] | {"detector": det}),
-                    None,
+                configs[f"{det}-{meas}"] = AttrsDict(
+                    configs[f"dummy-{meas}"] | {"detector": det}
                 )
         return configs
 
@@ -86,9 +85,7 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
     # stacks, background and K (no source built)
     hardware = Path(HadesMetadata(lazy=True).__path__) / "hardware"
     conf_dir = hardware / "configuration"
-    top_stacks = utils.load_dict(str(hardware / "source_holders" / "top_stacks.yaml"))
     for det in sorted(p.stem for p in (hardware / "cryostat").glob("*.yaml")):
-        cryostat = utils.load_dict(str(hardware / "cryostat" / f"{det}.yaml"))
         for meas in (
             *measurements,
             "ba_HS4_top_dlt",
@@ -104,15 +101,7 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
             run = next(iter(runs))
             run_key = f"{det}-{files[0].parent.name}-{meas}-{run}"
 
-            reason = None
-            # the known failures come from the source holders: the top stacks
-            # and the lateral ring
-            if (meas in top_stacks or meas == "th_HS2_lat_psa") and cryostat[
-                "cryostat"
-            ]["width_in_mm"] == 114.3:
-                reason = "source holder overlaps the 114.3 mm cryostat (legend-exp/hades-metadata#10)"
-
-            configs[run_key] = (AttrsDict({"run_key": run_key}), reason)
+            configs[run_key] = AttrsDict({"run_key": run_key})
     return configs
 
 
@@ -120,15 +109,9 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     # the geometries are built by the gdml_file fixture, only for the tests
     # that are selected
     if "gdml_file" in metafunc.fixturenames:
-        # the geantino check is random: it can miss a known overlap and pass
-        strict = metafunc.function.__name__ != "test_surface_overlaps"
         params = [
-            pytest.param(
-                config,
-                id=test_id,
-                marks=pytest.mark.xfail(reason=reason, strict=strict) if reason else (),
-            )
-            for test_id, (config, reason) in _geometry_configs().items()
+            pytest.param(config, id=test_id)
+            for test_id, config in _geometry_configs().items()
         ]
         metafunc.parametrize("gdml_file", params, indirect=True, scope="session")
 

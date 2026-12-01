@@ -117,9 +117,7 @@ and `phi_in_deg` are not used. The program logs a warning if `r_in_mm` is not 0.
 
 All pieces are acrylic, so the stack is built as one volume,
 `source_holder_pmma`. The steps and spigots that join the pieces are not built:
-the walls have the diameters of the base. The 114.3 mm cryostats get the pieces
-of the standard 101.6 mm cryostat, with a warning, because their base is not
-documented.
+all pieces have the diameters of PL0.
 
 ## Source position on the static tables (lateral)
 
@@ -128,6 +126,28 @@ ring around the cryostat side, on the +y side. The centre of the active part of
 the source and the ring are at the depth `z_in_mm` below the top of the
 aluminium endcap. The ring fixes the distance of the source from the cryostat
 axis, so `r_in_mm` and `phi_in_deg` are not used.
+
+## Source holders of the larger cryostats
+
+The holders above fit the standard endcap (101.6 mm diameter). On a wider endcap
+(114.3 mm), the setup at `run_start_time` is taken from
+`hardware/source_holders/large_endcap` in `hades-metadata`, with the runs of
+`large_endcap_exceptions.yaml`. The dimensions of these holders are not
+documented, so the program builds them with assumed values and logs a warning:
+
+- top base `4-1`: the stack stands directly on the endcap top, with the "4-1"
+  extension in place of PL0. It is built with the dimensions of PL1 and stands
+  on its spigot.
+- top base `wide_pl0`: PL0 with the standard upper wall, at the standard height,
+  on a foot that goes around the endcap. The foot is 3 mm thick above the endcap
+  top, and around the endcap it is as thick and as deep as the standard recess
+  wall.
+- lateral holder `ring`: the standard ring with its bore widened to the endcap.
+  The outer diameter does not change, so the source stays at the same distance
+  from the cryostat axis.
+- lateral holder `makeshift`: no holder is built. The copper holder of the
+  source is placed `r_in_mm` away from the side of the endcap, with its wide end
+  towards the endcap.
 
 ## Source position on the scanning table
 

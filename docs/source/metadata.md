@@ -46,7 +46,9 @@ diameter.
   capsules and collimators. `source_holder` names the lateral source holder.
 - `source_holders/<name>`: the acrylic source holders: the lateral ring, and the
   pieces of the top holder stacks (`top_pl0`, `top_pl1`, `top_pl4`, the plates).
-  `source_holders/top_stacks` gives the stacks used for each top measurement.
+  `source_holders/top_stacks` gives the stacks used for each top measurement,
+  `source_holders/large_endcap` (with `large_endcap_exceptions`) the holders
+  used on the 114.3 mm cryostats at each date.
 
 ## Public dummy geometry
 
