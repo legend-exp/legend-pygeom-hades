@@ -7,7 +7,7 @@ import pygeomtools
 import pytest
 from dbetto import AttrsDict
 from legendmeta import HadesMetadata
-from pyg4ometry import geant4
+from pyg4ometry import geant4, transformation
 
 from pygeomhades.core import construct
 from pygeomhades.metadata import PublicHadesMetadataProxy
@@ -418,3 +418,31 @@ def test_large_endcap_lateral_holder(run_key: str, ring: bool):
     reg = construct(AttrsDict({"run_key": run_key}))
     assert ("source_holder_pmma" in reg.physicalVolumeDict) == ring
     assert "source_active" in reg.physicalVolumeDict
+
+
+@pytest.mark.parametrize("detector", ["B00000B", "V02160B"])
+def test_origin_at_p_plus(detector: str):
+    reg = construct(
+        AttrsDict(
+            {
+                "detector": detector,
+                "campaign": "c1",
+                "measurement": "am_HS6_top_dlt",
+                "daq_settings": {"flashcam": {"card_interface": "efb2"}},
+            }
+        ),
+        public_geometry=public_geom,
+    )
+    pvs = reg.physicalVolumeDict
+
+    # compose the placements from the world down to the crystal. GDML rotations
+    # rotate the frame: the daughter is turned by the inverse
+    rotation, position = np.eye(3), np.zeros(3)
+    for name in ["lab_air", "cryostat_wall_aluminium", "cryostat_vacuum", detector]:
+        position = rotation @ np.array(pvs[name].position.eval()) + position
+        rotation = rotation @ np.linalg.inv(
+            transformation.tbxyz2matrix(pvs[name].rotation.eval())
+        )
+
+    assert position == pytest.approx(np.zeros(3), abs=1e-9)
+    assert rotation == pytest.approx(np.eye(3), abs=1e-9)

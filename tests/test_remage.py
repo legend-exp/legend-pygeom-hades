@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from collections import Counter
 
 import pytest
@@ -97,9 +98,11 @@ def test_overlaps(gdml_file, request, capfd):
 def test_surface_overlaps(gdml_file, request, capfd):
     from remage import remage_run
 
-    # geantinos start on the surface of a 1 m box in the lab air, around the
-    # lead castle and the bottom plate. remage logs an error if a geantino
-    # enters a volume that is not a daughter of the current one.
+    # geantinos start on the surface of a 1 m box in the lab air, centred on
+    # the cryostat top, around the lead castle and the bottom plate. remage
+    # logs an error if a geantino enters a volume that is not a daughter of the
+    # current one. The cryostat top is at the origin of lab_air.
+    lab = ET.parse(gdml_file).find(".//physvol[@name='lab_air']/position")
     macro = [
         "/RMG/Geometry/GDMLDisableOverlapCheck",
         "/RMG/Output/ActivateOutputScheme GeometryCheck",
@@ -110,7 +113,7 @@ def test_surface_overlaps(gdml_file, request, capfd):
         "/RMG/Generator/Confinement/Geometrical/AddSolid Box",
         "/RMG/Generator/Confinement/Geometrical/CenterPositionX 0 m",
         "/RMG/Generator/Confinement/Geometrical/CenterPositionY 0 m",
-        "/RMG/Generator/Confinement/Geometrical/CenterPositionZ 0 m",
+        f"/RMG/Generator/Confinement/Geometrical/CenterPositionZ {lab.get('z')} {lab.get('unit')}",
         "/RMG/Generator/Confinement/Geometrical/Box/XLength 1 m",
         "/RMG/Generator/Confinement/Geometrical/Box/YLength 1 m",
         "/RMG/Generator/Confinement/Geometrical/Box/ZLength 1 m",

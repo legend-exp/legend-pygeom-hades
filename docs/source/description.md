@@ -22,13 +22,13 @@ Sec. III.A of L-Note 26-001 (see the references in hades-metadata).
 
 ## Coordinates
 
-All lengths are in mm. The origin is the centre of the outer surface of the
-cryostat top, on the cryostat axis. In the `lab_air` volume the z axis points
-down, so that z is the depth below the cryostat top, as in hades-metadata. The
-`lab_air` volume is rotated by 180 deg around the y axis in the `world` volume,
-so in world coordinates the z axis points up and the cryostat lies at negative
-z. The +y axis points to the front of the lead castle (port and sliding door),
-and the lateral sources are on the +y side of the cryostat.
+All lengths are in mm. The origin is the centre of the bottom (p+ contact side)
+face of the HPGe crystal and the z axis points up, so world coordinates are the
+coordinates of the crystal solid of
+[legend-pygeom-hpges](https://github.com/legend-exp/legend-pygeom-hpges). In the
+`lab_air` volume, z is the depth below the centre of the cryostat top, as in
+hades-metadata. The +y axis points to the front of the lead castle (port and
+sliding door), and the lateral sources are on the +y side of the cryostat.
 
 ## Physical volumes
 
