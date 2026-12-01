@@ -40,6 +40,8 @@ world
     │       ├── hpge_holder_aluminium
     │       ├── hpge_wrap_hdpe
     │       ├── hpge_foil_mylar            BEGe cryostats only
+    │       ├── hpge_window_mylar          Ortec capsules only
+    │       ├── hpge_window_aluminium      Ortec capsules only
     │       └── <detector name>
     ├── source_holder_pmma, source parts (each source with its own daughters)
     ├── castle_bottom_plate_aluminium

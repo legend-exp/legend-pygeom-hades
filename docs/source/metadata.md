@@ -17,12 +17,17 @@ diameter.
 
 - `cryostat/<detector>`: for each detector, the dimensions of its vacuum
   cryostat (`cryostat`), of the detector holder (`holder`) and of the HDPE wrap
-  (`wrap`), and the positions of holder and detector in the cryostat. The wrap
-  is not positioned in the metadata: as in the vendor assembly drawings, its
-  closed end rests on the crystal front face. The wrap does not enter the
-  crystal (its inner radius is at least the crystal radius) nor the holder (a
-  cup longer than the space down to the inner bottom of the holder is cut at its
-  open end). See the
+  (`wrap`), and the positions of holder and detector in the cryostat. Thin
+  layers on the crystal front face are optional: the Mylar foil of the BEGe
+  cryostats (`foil`) and the aluminium and Mylar window of the Ortec capsules
+  (`window`). They are discs with the crystal radius, stacked from the crystal
+  front face towards the cryostat top. The wrap is not positioned in the
+  metadata: as in the vendor assembly drawings, its closed end rests on the
+  crystal front face or on the outermost layer. A wrap whose inner height equals
+  its outer height is an open sleeve, which starts at the same depth. The wrap
+  does not enter the crystal (its inner radius is at least the crystal radius)
+  nor the holder (a wrap longer than the space down to the inner bottom of the
+  holder is cut at its open end). See the
   [vendor documents](https://legend-exp.atlassian.net/wiki/spaces/LEGEND/pages/397049975/Vendors+documents),
   `dimensions_holder_wrap.pdf` describes the names used for holder and wrap. The
   holder and wrap entries of a new detector can be created with

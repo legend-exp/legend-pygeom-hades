@@ -57,12 +57,13 @@ def make_wrap(
     registry: geant4.Registry,
     materials: HadesMaterialRegistry,
 ) -> geant4.LogicalVolume:
-    """Create the detector wrap (HD1000 polyethylene), a cup closed at z = 0.
+    """Create the detector wrap (HD1000 polyethylene).
 
-    `wrap` is the ``wrap.geometry`` block of ``hardware/cryostat/<detector>``.
-    The inner radius is larger than `crystal_radius` (mm), so the wrap does
-    not touch the crystal. A cup taller than `max_height` (mm) is cut at its
-    open end.
+    The wrap is a cup closed at z = 0, or an open sleeve centred at z = 0 when
+    its inner height equals its outer height. `wrap` is the ``wrap.geometry``
+    block of ``hardware/cryostat/<detector>``. The inner radius is larger than
+    `crystal_radius` (mm), so the wrap does not touch the crystal. A wrap
+    taller than `max_height` (mm) is cut at its open end.
     """
     r_out = wrap.outer.radius_in_mm
     r_in = wrap.inner.radius_in_mm
@@ -78,24 +79,30 @@ def make_wrap(
     top = wrap.outer.height_in_mm - wrap.inner.height_in_mm
     height = min(wrap.outer.height_in_mm, max_height)
 
-    solid = polycone(
-        "hpge_wrap_hdpe",
-        [(0, 0, r_out), (top, 0, r_out), (top, r_in, r_out), (height, r_in, r_out)],
-        registry,
-    )
+    if top == 0:
+        solid = tube("hpge_wrap_hdpe", r_out, height, registry, r_min=r_in)
+    else:
+        solid = polycone(
+            "hpge_wrap_hdpe",
+            [(0, 0, r_out), (top, 0, r_out), (top, r_in, r_out), (height, r_in, r_out)],
+            registry,
+        )
     return geant4.LogicalVolume(solid, materials.hdpe, "hpge_wrap_hdpe", registry)
 
 
 def make_foil(
-    foil: AttrsDict, crystal_radius: float, registry: geant4.Registry
+    name: str,
+    material: str,
+    thickness: float,
+    radius: float,
+    registry: geant4.Registry,
 ) -> geant4.LogicalVolume:
-    """Create the Mylar foil on the crystal front face, a disc centred at z = 0.
+    """Create a foil on the crystal front face, a disc centred at z = 0.
 
-    `foil` is the ``foil`` block of ``hardware/cryostat/<detector>``. The foil
-    has the radius of the crystal, `crystal_radius` (mm).
+    `thickness` and `radius` are in mm, `material` is a Geant4 material name.
     """
-    solid = tube("hpge_foil_mylar", crystal_radius, foil.thickness_in_mm, registry)
-    return geant4.LogicalVolume(solid, "G4_MYLAR", "hpge_foil_mylar", registry)
+    solid = tube(name, radius, thickness, registry)
+    return geant4.LogicalVolume(solid, material, name, registry)
 
 
 def make_holder(
