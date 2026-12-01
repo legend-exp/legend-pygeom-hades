@@ -112,11 +112,22 @@ top is closest to it. The program logs a warning if the height of the active
 part of the source, above the top of the aluminium endcap, differs from
 `z_in_mm` by more than 5 mm.
 
+The pocket of the plate centres the source on the cryostat axis, so `r_in_mm`
+and `phi_in_deg` are not used. The program logs a warning if `r_in_mm` is not 0.
+
 All pieces are acrylic, so the stack is built as one volume,
 `source_holder_pmma`. The steps and spigots that join the pieces are not built:
 the walls have the diameters of the base. The 114.3 mm cryostats get the pieces
 of the standard 101.6 mm cryostat, with a warning, because their base is not
 documented.
+
+## Source position on the static tables (lateral)
+
+The `th_HS2` source sits in its copper holder in the radial hole of an acrylic
+ring around the cryostat side, on the +y side. The centre of the active part of
+the source and the ring are at the depth `z_in_mm` below the top of the
+aluminium endcap. The ring fixes the distance of the source from the cryostat
+axis, so `r_in_mm` and `phi_in_deg` are not used.
 
 ## Source position on the scanning table
 

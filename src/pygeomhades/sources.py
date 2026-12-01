@@ -428,9 +428,15 @@ def place_source(
     cryostat top, and points to the cryostat axis from the +y side.
 
     For a top run on a static table, `stack` is the source holder stack (see
-    :func:`top_stack`). The source sits in the pocket of its plate, and a warning
-    is logged if ``z_in_mm`` differs by more than 5 mm from the height of the
-    active part of the source.
+    :func:`top_stack`). The source sits in the pocket of its plate, on the
+    cryostat axis. A warning is logged if ``r_in_mm`` is not 0, or if
+    ``z_in_mm`` differs by more than 5 mm from the height of the active part of
+    the source.
+
+    For a lateral ``th_HS2`` run on a static table, the source sits in the hole
+    of the lateral ring, on the +y side, with the centre of its active part at
+    the depth z below the cryostat top. The ring fixes the distance from the
+    cryostat axis, so r and phi are not used.
     """
     if source_type not in ["am_HS1", "th_HS2"] and position == "lat":
         msg = f"lateral position not implemented for source type {source_type}"
@@ -444,6 +450,14 @@ def place_source(
     x, y, z = source_xyz(source_position, axis_in_mm)
 
     if stack is not None:
+        if source_position.r_in_mm != 0:
+            log.warning(
+                "r_in_mm is %s mm, but the %s source sits on the cryostat axis in "
+                "the pocket of its top holder",
+                source_position.r_in_mm,
+                source_type,
+            )
+        x = y = 0.0
         holders = hardware.source_holders
         plate_top = top_holder_height(holders, stack)
         place(
@@ -508,6 +522,7 @@ def place_source(
     elif source_type == "am_HS1":
         source_z = -(z + source.collimator.height_in_mm / 2)
     elif lateral_th:
+        x = 0.0
         holder = hardware.source_holders[source.source_holder.lat]
         source_y = holder.outer_width_in_mm / 2 + source.copper.bottom_height_in_mm
         source_z = z

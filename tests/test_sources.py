@@ -111,16 +111,23 @@ def _active_position(lv, rotation, position):
     return None
 
 
-def _place_top_source(source_type: str, stack: AttrsDict, z: float) -> np.ndarray:
+def _place_source(
+    source_type: str,
+    z: float,
+    stack: AttrsDict | None = None,
+    position: str = "top",
+    r: float = 0.0,
+    phi: float = 0.0,
+) -> np.ndarray:
     reg = geant4.Registry()
     world = geant4.LogicalVolume(
         geant4.solid.Box("world", 2000, 2000, 2000, reg), "G4_AIR", "world", reg
     )
-    pos = AttrsDict({"phi_in_deg": 0.0, "r_in_mm": 0.0, "z_in_mm": z})
+    pos = AttrsDict({"phi_in_deg": phi, "r_in_mm": r, "z_in_mm": z})
     place_source(
         HARDWARE,
         source_type,
-        "top",
+        position,
         pos,
         world,
         reg,
@@ -174,12 +181,30 @@ def test_top_source_height(measurement: str, z: float, height: float):
     stack = top_stack(HARDWARE.source_holders, measurement, source_type, z)
     # the active part, placed through its capsule, holder or envelope, is on the
     # cryostat axis at that height (z points down from the cryostat top)
-    active = _place_top_source(source_type, stack, z)
+    active = _place_source(source_type, z, stack)
     assert active == pytest.approx([0, 0, -height], abs=0.02)
 
 
 def test_top_source_height_warning(caplog):
     stack = top_stack(HARDWARE.source_holders, "co_HS5_top_hvs", "co_HS5", 38.0)
     with caplog.at_level(logging.WARNING):
-        _place_top_source("co_HS5", stack, 46.0)
+        _place_source("co_HS5", 46.0, stack)
     assert "z_in_mm is 46.0 mm" in caplog.text
+
+
+def test_top_source_off_axis(caplog):
+    stack = top_stack(HARDWARE.source_holders, "th_HS2_top_psa", "th_HS2", 38.0)
+    with caplog.at_level(logging.WARNING):
+        active = _place_source("th_HS2", 38.0, stack, r=45.0, phi=30.0)
+    assert active == pytest.approx([0, 0, -44.0], abs=0.02)
+    assert "r_in_mm is 45.0 mm" in caplog.text
+
+
+def test_lateral_th_source_position():
+    # the ring fixes the distance from the axis: r and phi do not move the source
+    on_axis = _place_source("th_HS2", 60.0, position="lat")
+    assert on_axis[0] == pytest.approx(0)
+    assert on_axis[2] == pytest.approx(60.0)
+    assert on_axis[1] > HARDWARE.source_holders.lat.inner_width_in_mm / 2
+    off_axis = _place_source("th_HS2", 60.0, position="lat", r=29.0, phi=45.0)
+    assert off_axis == pytest.approx(on_axis)
