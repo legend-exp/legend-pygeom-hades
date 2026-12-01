@@ -169,21 +169,31 @@ def construct(
     place(cavity_lv, cryostat_lv, reg, z=cavity_centre - cryostat_centre)
     profiles["cavity"] = get_profile(cavity_lv.solid) | {"offset": cavity_centre}
 
-    # the Mylar foil of the BEGe cryostats lies on the crystal front face,
-    # under the closed end of the wrap. front is the depth of the surface that
-    # the wrap rests on.
-    front = hpge.hades.detector.position_in_mm
+    # the foils on the crystal front face, from the crystal outwards: the Mylar
+    # foil of the BEGe cryostats and the window of the Ortec capsules (Mylar,
+    # then aluminium towards the cryostat top, as listed in the datasheets).
+    # They have the radius of the crystal. front is the depth of the surface
+    # that the wrap rests on.
+    layers = []
     if "foil" in hpge.hades:
-        foil_lv = make_foil(hpge.hades.foil, hpge.geometry.radius_in_mm, reg)
-        front -= hpge.hades.foil.thickness_in_mm + SAFETY_GAP_IN_MM
+        layers.append(("hpge_foil_mylar", "G4_MYLAR", hpge.hades.foil.thickness_in_mm))
+    if "window" in hpge.hades:
+        window = hpge.hades.window
+        layers += [
+            ("hpge_window_mylar", "G4_MYLAR", window.mylar_thickness_in_mm),
+            ("hpge_window_aluminium", "G4_Al", window.aluminium_thickness_in_mm),
+        ]
 
-        z = front + hpge.hades.foil.thickness_in_mm / 2 - cavity_centre
-        place(foil_lv, cavity_lv, reg, z=z)
+    front = hpge.hades.detector.position_in_mm
+    for name, material, thickness in layers:
+        front -= thickness + SAFETY_GAP_IN_MM
+        foil_lv = make_foil(name, material, thickness, hpge.geometry.radius_in_mm, reg)
+        place(foil_lv, cavity_lv, reg, z=front + thickness / 2 - cavity_centre)
 
     # construct the wrap. As in the vendor assembly drawings, its closed end
-    # rests on the crystal front face, or on the foil (up to a safety gap). A
-    # cup longer than the space down to the inner bottom of the holder is cut
-    # at its open end.
+    # rests on the crystal front face, or on the foils (up to a safety gap). An
+    # open sleeve starts at the same depth. A wrap longer than the space down
+    # to the inner bottom of the holder is cut at its open end.
     wrap = hpge.hades.wrap.geometry
     holder = hpge.hades.holder
     wrap_top = (
@@ -198,7 +208,10 @@ def construct(
         mats,
     )
 
+    # the sleeve (a tube) is centred on its origin, the cup starts at it
     z = wrap_top - cavity_centre
+    if isinstance(wrap_lv.solid, geant4.solid.Tubs):
+        z += wrap_lv.solid.pDz / 2
     place(wrap_lv, cavity_lv, reg, z=z)
 
     profiles["wrap"] = get_profile(wrap_lv.solid) | {"offset": z + cavity_centre}

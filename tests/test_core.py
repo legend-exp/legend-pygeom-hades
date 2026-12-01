@@ -337,9 +337,17 @@ def test_am_hs1_lateral_scan():
 
 
 @pytest.mark.parametrize(
-    ("detector", "has_foil"), [("B00000B", True), ("V02160B", False)]
+    ("detector", "layers"),
+    [
+        ("B00000B", ["hpge_foil_mylar"]),
+        ("V02160B", []),
+        ("V06643A", ["hpge_window_mylar", "hpge_window_aluminium"]),
+    ],
 )
-def test_foil(detector: str, has_foil: bool):
+def test_front_layers(detector: str, layers: list[str]):
+    if detector == "V06643A" and public_geom:
+        pytest.skip("public geometry: no Ortec capsule in the dummy metadata")
+
     reg = construct(
         AttrsDict(
             {
@@ -352,24 +360,27 @@ def test_foil(detector: str, has_foil: bool):
         public_geometry=public_geom,
     )
     pvs = reg.physicalVolumeDict
-    assert ("hpge_foil_mylar" in pvs) == has_foil
-    if not has_foil:
-        return
-
-    # the foil lies between crystal front face and closed end of the wrap
-    foil = pvs["hpge_foil_mylar"]
-    half = foil.logicalVolume.solid.pDz / 2
-    foil_top = foil.position.eval()[2] - half
-    foil_bottom = foil_top + 2 * half
-    wrap = pvs["hpge_wrap_hdpe"]
-    wrap_solid = wrap.logicalVolume.solid
-    wrap_end = wrap.position.eval()[2] + wrap_solid.pZpl[1]
-    crystal_front = foil_bottom + SAFETY_GAP_IN_MM
+    found = [n for n in pvs if n.startswith(("hpge_foil", "hpge_window"))]
+    assert sorted(found) == sorted(layers)
 
     meta = (PublicHadesMetadataProxy() if public_geom else HadesMetadata()).hardware
     cryostat = meta.cryostat[detector].cryostat
     cavity = reg.logicalVolumeDict["cryostat_vacuum"].solid
     cavity_centre = cryostat.top_thickness_in_mm + cavity.pDz / 2
-    position = meta.cryostat[detector].detector.position_in_mm
-    assert crystal_front == pytest.approx(position - cavity_centre)
-    assert wrap_end == pytest.approx(foil_top - SAFETY_GAP_IN_MM)
+
+    # from the crystal front face towards the cryostat top: the foils, then the
+    # end of the wrap, each 1 um above the previous surface (z grows downwards)
+    surface = meta.cryostat[detector].detector.position_in_mm - cavity_centre
+    for name in layers:
+        half = pvs[name].logicalVolume.solid.pDz / 2
+        z = pvs[name].position.eval()[2]
+        assert z + half == pytest.approx(surface - SAFETY_GAP_IN_MM)
+        surface = z - half
+
+    wrap = pvs["hpge_wrap_hdpe"]
+    wrap_solid = wrap.logicalVolume.solid
+    if isinstance(wrap_solid, geant4.solid.Tubs):
+        wrap_end = wrap.position.eval()[2] - wrap_solid.pDz / 2
+    else:
+        wrap_end = wrap.position.eval()[2] + wrap_solid.pZpl[1]
+    assert wrap_end == pytest.approx(surface - SAFETY_GAP_IN_MM)

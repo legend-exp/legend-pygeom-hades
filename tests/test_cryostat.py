@@ -77,13 +77,25 @@ def test_make_wrap(caplog):
     wrap_lv = make_wrap(wrap, 45, 98.5, *registries())
     assert max(wrap_lv.solid.pZpl) == 98.5
 
+    # without a closed end, the wrap is an open sleeve
+    wrap.inner.height_in_mm = 100
+    wrap_lv = make_wrap(wrap, 45, 98.5, *registries())
+    assert isinstance(wrap_lv.solid, geant4.solid.Tubs)
+    assert wrap_lv.solid.pRMin == 49
+    assert wrap_lv.solid.pRMax == 50
+    assert wrap_lv.solid.pDz == 98.5
 
-def test_make_foil():
+
+@pytest.mark.parametrize(
+    ("name", "material"),
+    [("hpge_foil_mylar", "G4_MYLAR"), ("hpge_window_aluminium", "G4_Al")],
+)
+def test_make_foil(name: str, material: str):
     reg, _ = registries()
-    foil_lv = make_foil(AttrsDict({"thickness_in_mm": 0.025}), 37.0, reg)
+    foil_lv = make_foil(name, material, 0.025, 37.0, reg)
 
-    assert foil_lv.name == "hpge_foil_mylar"
-    assert foil_lv.material.name == "G4_MYLAR"
+    assert foil_lv.name == name
+    assert foil_lv.material.name == material
     assert foil_lv.solid.pRMax == 37.0
     assert foil_lv.solid.pDz == 0.025
 
