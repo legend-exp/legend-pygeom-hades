@@ -11,7 +11,7 @@ from dbetto import AttrsDict
 from pyg4ometry import geant4
 
 from .materials import HadesMaterialRegistry
-from .metadata import measurement_table
+from .metadata import measurement_table, parse_measurement
 from .solids import SAFETY_GAP_IN_MM, box, place, polycone, tube
 
 log = logging.getLogger(__name__)
@@ -237,107 +237,151 @@ def make_th_plates(
     return geant4.LogicalVolume(solid, materials.metal_lead, solid.name, registry)
 
 
-def make_source_holder(
+def make_lateral_holder(
     source_holder: AttrsDict,
-    source_z: float,
     registry: geant4.Registry,
     materials: HadesMaterialRegistry,
 ) -> geant4.LogicalVolume:
-    """Create the acrylic source holder.
+    """Create the acrylic ring around the cryostat side with a radial hole.
 
-    The shape follows the metadata in ``hardware/source_holders/``: a ring around
-    the cryostat with a radial hole (lateral holder, has ``cavity_width_in_mm``),
-    or a cap on the cryostat top (z = 0) with a round or rectangular (has
-    ``top_plate_depth_in_mm``) pocket for the source. The holder, its pocket
-    and its ring are larger by safety gaps than the volumes they hold or
-    surround (see :data:`.solids.SAFETY_GAP_IN_MM`).
-
-    Parameters
-    ----------
-    source_holder
-        ``hardware/source_holders/<name>``.
-    source_z
-        The z position of the source from the cryostat top, in mm.
-    registry, materials
-        The registries of the volumes and of their materials.
+    `source_holder` is ``hardware/source_holders/lat``. The ring is larger by a
+    safety gap than the cryostat it surrounds (see
+    :data:`.solids.SAFETY_GAP_IN_MM`).
     """
     g = SAFETY_GAP_IN_MM
     r_out = source_holder.outer_width_in_mm / 2
     r_in = source_holder.inner_width_in_mm / 2
 
-    if "cavity_width_in_mm" in source_holder:
-        # the hole, centred in the ring wall, goes from the ring axis through
-        # the whole wall
-        solid = geant4.solid.Subtraction(
-            "source_holder_pmma",
-            tube(
-                "source_holder_pmma_ring",
-                r_out,
-                source_holder.height_in_mm,
-                registry,
-                r_min=r_in + g,
-            ),
-            tube(
-                "source_holder_pmma_hole",
-                source_holder.cavity_width_in_mm / 2 + g,
-                r_in + r_out,
-                registry,
-            ),
-            [[np.pi / 2, 0, 0], [0, (r_in + r_out) / 2, 0]],
+    # the hole, centred in the ring wall, goes from the ring axis through the
+    # whole wall
+    solid = geant4.solid.Subtraction(
+        "source_holder_pmma",
+        tube(
+            "source_holder_pmma_ring",
+            r_out,
+            source_holder.height_in_mm,
             registry,
+            r_min=r_in + g,
+        ),
+        tube(
+            "source_holder_pmma_hole",
+            source_holder.cavity_width_in_mm / 2 + g,
+            r_in + r_out,
+            registry,
+        ),
+        [[np.pi / 2, 0, 0], [0, (r_in + r_out) / 2, 0]],
+        registry,
+    )
+    return geant4.LogicalVolume(solid, materials.pmma, solid.name, registry)
+
+
+def top_holder_height(source_holders: AttrsDict, stack: AttrsDict) -> float:
+    """Return the height (mm) of the plate top of a top holder stack above the cryostat top."""
+    height = (
+        SAFETY_GAP_IN_MM + source_holders[stack["pieces"][0]].height_above_endcap_in_mm
+    )
+    # the extensions add their height without the spigot, the plate its lip
+    for name in stack["pieces"][1:]:
+        piece = source_holders[name]
+        height += piece.height_in_mm - piece.get("spigot_height_in_mm", 0.0)
+    return height + source_holders[stack["plate"]].get("lip_height_in_mm", 0.0)
+
+
+def top_stack(
+    source_holders: AttrsDict, measurement: str, source_type: str, z: float
+) -> AttrsDict | None:
+    """Return the source holder stack of a top run on a static table.
+
+    The stack is the one of `measurement` in ``hardware/source_holders/top_stacks``.
+    If the measurement has several stacks, the one whose height (see
+    :func:`top_holder_height`) is closest to `z` (``z_in_mm``, in mm) is taken. A
+    measurement that is not listed takes the closest stack of the same source,
+    with a warning. Returns ``None`` if the source has no stack (``am_HS1``).
+    """
+    stacks = source_holders.top_stacks
+    candidates = stacks.get(measurement)
+    if candidates is None:
+        candidates = [
+            stack
+            for name, entries in stacks.items()
+            if parse_measurement(name).source == source_type
+            for stack in entries
+        ]
+        if not candidates:
+            return None
+        log.warning(
+            "measurement %s has no source holder stack in top_stacks, taking the "
+            "stack of %s closest to z = %s mm",
+            measurement,
+            source_type,
+            z,
         )
-        return geant4.LogicalVolume(solid, materials.pmma, solid.name, registry)
+    return min(candidates, key=lambda s: abs(top_holder_height(source_holders, s) - z))
 
-    # the pocket in the top plate extends down to the source position
-    z_cryo = source_z + source_holder.top_plate_height_in_mm / 2
-    z_end = z_cryo + source_holder.bottom_height_in_mm
-    sides = [
-        (source_holder.top_height_in_mm, r_in, r_out),
-        (z_cryo - g, r_in, r_out),
-        (z_cryo - g, source_holder.bottom_inner_width_in_mm / 2, r_out),
-        (z_end, source_holder.bottom_inner_width_in_mm / 2, r_out),
+
+def make_top_holder(
+    source_holders: AttrsDict,
+    stack: AttrsDict,
+    registry: geant4.Registry,
+    materials: HadesMaterialRegistry,
+) -> geant4.LogicalVolume:
+    """Create a top holder stack as one acrylic volume, with z = 0 at the plate top, pointing down.
+
+    The steps and spigots between the pieces are not built: the walls have the
+    diameters of the base (PL0). The holder ends a safety gap above the cryostat
+    top, and its pocket is larger by safety gaps than the source.
+    """
+    g = SAFETY_GAP_IN_MM
+    base = source_holders[stack["pieces"][0]]
+    r_out = base.outer_width_in_mm / 2
+    r_in = base.inner_width_in_mm / 2
+    r_recess = base.recess_width_in_mm / 2
+
+    plate = source_holders[stack["plate"]]
+    plate_height = plate.get("lip_height_in_mm", 0.0) + plate.get(
+        "body_height_in_mm", plate.get("height_in_mm")
+    )
+    pocket = plate.pocket_height_in_mm
+    bottom = top_holder_height(source_holders, stack) - g
+
+    # profile from the plate top down to the bottom of the recess around the endcap
+    walls = [
+        (plate_height, r_in, r_out),
+        (bottom, r_in, r_out),
+        (bottom, r_recess, r_out),
+        (bottom + base.recess_height_in_mm, r_recess, r_out),
     ]
-    pocket_height = source_holder.top_plate_height_in_mm + 2 * g
 
-    if "top_plate_depth_in_mm" not in source_holder:
+    if "pocket_depth_in_mm" not in plate:
+        # round pocket and hole
+        r_pocket = plate.pocket_width_in_mm / 2 + 2 * g
+        r_hole = plate.hole_width_in_mm / 2
         solid = polycone(
             "source_holder_pmma",
             [
-                (0, source_holder.top_plate_width_in_mm / 2 + 2 * g, r_out),
-                (
-                    pocket_height,
-                    source_holder.top_plate_width_in_mm / 2 + 2 * g,
-                    r_out,
-                ),
-                (
-                    pocket_height,
-                    source_holder.top_inner_width_in_mm / 2,
-                    r_out,
-                ),
-                (
-                    source_holder.top_height_in_mm,
-                    source_holder.top_inner_width_in_mm / 2,
-                    r_out,
-                ),
-                *sides,
+                (0, r_pocket, r_out),
+                (pocket, r_pocket, r_out),
+                (pocket, r_hole, r_out),
+                (plate_height, r_hole, r_out),
+                *walls,
             ],
             registry,
         )
     else:
+        # rectangular pocket and hole, cut out of the plate. The boxes extend
+        # past the faces they cut, so that no coincident surface is left
         solid = geant4.solid.Subtraction(
             "source_holder_pmma_step1",
             polycone(
-                "source_holder_pmma_cylinder",
-                [(0, 0, r_out), (source_holder.top_height_in_mm, 0, r_out), *sides],
+                "source_holder_pmma_stack",
+                [(0, 0, r_out), (plate_height, 0, r_out), *walls],
                 registry,
             ),
-            # the box extends above the holder, so that the subtraction does
-            # not leave a coincident surface
             geant4.solid.Box(
-                "source_holder_pmma_plate_pocket",
-                source_holder.top_plate_width_in_mm + 4 * g,
-                source_holder.top_plate_depth_in_mm + 4 * g,
-                2 * pocket_height,
+                "source_holder_pmma_pocket",
+                plate.pocket_width_in_mm + 4 * g,
+                plate.pocket_depth_in_mm + 4 * g,
+                2 * pocket,
                 registry,
             ),
             [[0, 0, 0], [0, 0, 0]],
@@ -347,24 +391,15 @@ def make_source_holder(
             "source_holder_pmma",
             solid,
             geant4.solid.Box(
-                "source_holder_pmma_top_pocket",
-                source_holder.top_inner_width_in_mm,
-                source_holder.top_inner_depth_in_mm,
-                source_holder.top_height_in_mm,
+                "source_holder_pmma_hole",
+                plate.hole_width_in_mm,
+                plate.hole_depth_in_mm,
+                plate_height,
                 registry,
             ),
-            [
-                [0, 0, 0],
-                [
-                    0,
-                    0,
-                    source_holder.top_height_in_mm / 2
-                    + source_holder.top_plate_height_in_mm,
-                ],
-            ],
+            [[0, 0, 0], [0, 0, plate_height / 2 + pocket]],
             registry,
         )
-
     return geant4.LogicalVolume(solid, materials.pmma, solid.name, registry)
 
 
@@ -378,6 +413,7 @@ def place_source(
     materials: HadesMaterialRegistry,
     axis_in_mm: float = 0.0,
     lateral_scan: AttrsDict | None = None,
+    stack: AttrsDict | None = None,
 ) -> None:
     """Build the source of a run with its source holder and place them in `mother_lv`.
 
@@ -390,19 +426,73 @@ def place_source(
     between the collimator and the side of the endcap. The beam axis of the
     collimator is horizontal, at the depth z - ``arm_offset_in_mm`` below the
     cryostat top, and points to the cryostat axis from the +y side.
+
+    For a top run on a static table, `stack` is the source holder stack (see
+    :func:`top_stack`). The source sits in the pocket of its plate, and a warning
+    is logged if ``z_in_mm`` differs by more than 5 mm from the height of the
+    active part of the source.
     """
     if source_type not in ["am_HS1", "th_HS2"] and position == "lat":
         msg = f"lateral position not implemented for source type {source_type}"
         raise NotImplementedError(msg)
 
+    g = SAFETY_GAP_IN_MM
     source = hardware.sources[source_type]
-    holder_name = source.get("source_holder", {}).get(position)
-    source_holder = hardware.source_holders[holder_name] if holder_name else None
-
     source_lv = make_source(source_type, source, position, registry, materials)
 
     # source position in the detector frame
     x, y, z = source_xyz(source_position, axis_in_mm)
+
+    if stack is not None:
+        holders = hardware.source_holders
+        plate_top = top_holder_height(holders, stack)
+        place(
+            make_top_holder(holders, stack, registry, materials),
+            mother_lv,
+            registry,
+            z=-plate_top,
+        )
+        # the source stands on the floor of the pocket
+        floor = plate_top - holders[stack["plate"]].pocket_height_in_mm
+
+        if source_type == "th_HS2":
+            # the lead plates lie in the pocket, the copper holder stands on them
+            # with the capsule tip on the plates
+            plates = source.plates
+            place(
+                make_th_plates(plates, registry, materials),
+                mother_lv,
+                registry,
+                z=-(floor + g + plates.height_in_mm / 2),
+            )
+            base_face = floor + plates.height_in_mm + 2 * g
+            copper = source.copper
+            copper_top = base_face + copper.height_in_mm + copper.bottom_height_in_mm
+            place(source_lv, mother_lv, registry, x=x, y=y, z=-copper_top)
+            height = (
+                base_face
+                + source.capsule.height_in_mm / 2
+                + source.offset_height_in_mm.top
+                + 2 * g
+            )
+        elif source_type == "am_HS6":
+            height = floor + g + source.capsule.height_in_mm / 2
+            place(source_lv, mother_lv, registry, x=x, y=y, z=-height)
+        else:
+            # Co/Ba envelope around the ring, centred on the foil
+            height = floor + 2 * g + source.al_ring.height_in_mm / 2
+            place(source_lv, mother_lv, registry, x=x, y=y, z=-height)
+
+        if abs(height - z) > 5:
+            log.warning(
+                "the active part of the %s source is %.1f mm above the cryostat "
+                "top on its holder stack, but z_in_mm is %s mm",
+                source_type,
+                height,
+                z,
+            )
+        return
+
     source_y = y
     lateral_th = source_type == "th_HS2" and position == "lat"
 
@@ -411,38 +501,22 @@ def place_source(
         source_y = (
             lateral_scan.endcap_radius_in_mm
             + source_position.r_in_mm
-            + SAFETY_GAP_IN_MM
+            + g
             + source.collimator.height_in_mm / 2
         )
         source_z = z - lateral_scan.arm_offset_in_mm
     elif source_type == "am_HS1":
         source_z = -(z + source.collimator.height_in_mm / 2)
     elif lateral_th:
-        source_y = (
-            source_holder.outer_width_in_mm / 2 + source.copper.bottom_height_in_mm
-        )
+        holder = hardware.source_holders[source.source_holder.lat]
+        source_y = holder.outer_width_in_mm / 2 + source.copper.bottom_height_in_mm
         source_z = z
-        holder_z = z
-    else:
-        holder_z = -(z + source_holder.top_plate_height_in_mm / 2)
-        source_z = -z
-
-    if source_type == "th_HS2" and position == "top":
-        copper = source.copper
-        plates = source.plates
-        source_z = (
-            holder_z
-            - copper.height_in_mm
-            - copper.bottom_height_in_mm
-            - SAFETY_GAP_IN_MM
-        )
-        th_plates_lv = make_th_plates(plates, registry, materials)
         place(
-            th_plates_lv,
-            mother_lv,
-            registry,
-            z=holder_z + plates.height_in_mm / 2,
+            make_lateral_holder(holder, registry, materials), mother_lv, registry, z=z
         )
+    else:
+        msg = f"no source holder for {source_type} in the {position} position"
+        raise NotImplementedError(msg)
 
     place(
         source_lv,
@@ -455,11 +529,6 @@ def place_source(
         if lateral_th or lateral_scan is not None
         else (0, 0, 0),
     )
-
-    if source_holder is not None:
-        source_holder_lv = make_source_holder(source_holder, z, registry, materials)
-
-        place(source_holder_lv, mother_lv, registry, z=holder_z)
 
 
 def scanning_axis_in_mm(
