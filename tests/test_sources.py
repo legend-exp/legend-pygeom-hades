@@ -162,17 +162,17 @@ def test_top_stack_not_listed(caplog):
 
 
 # expected heights from the drawn pieces: PL0 top at 38 mm, PL1 adds 40.1 mm,
-# PL4 160 mm, the plate lip 2 mm, the pocket is 1.5 mm deep; Co/Ba centred in
-# their 3 mm ring, Th 3.5 mm above the copper base on the 2 mm lead plates,
-# Am-HS6 in a 2.02 mm pocket of a plate without lip
+# PL4 160 mm, the plate lip 2 mm, the pocket is 3 mm deep; Co/Ba centred in
+# their 3 mm ring, Th 3.5 mm above the copper base on the plate top, Am-HS6 in
+# a 2.02 mm pocket of a plate without lip
 @pytest.mark.parametrize(
     ("measurement", "z", "height"),
     [
-        ("co_HS5_top_hvs", 38.0, 40.0),
-        ("th_HS2_top_psa", 38.0, 44.0),
-        ("th_HS2_top_psa", 78.0, 84.1),
-        ("ba_HS4_top_dlt", 81.0, 80.1),
-        ("ba_HS4_top_dlt", 198.0, 200.0),
+        ("co_HS5_top_hvs", 38.0, 38.5),
+        ("th_HS2_top_psa", 38.0, 43.5),
+        ("th_HS2_top_psa", 78.0, 83.6),
+        ("ba_HS4_top_dlt", 81.0, 78.6),
+        ("ba_HS4_top_dlt", 198.0, 198.5),
         ("am_HS6_top_dlt", 198.0, 197.0),
     ],
 )
@@ -196,7 +196,7 @@ def test_top_source_off_axis(caplog):
     stack = top_stack(HARDWARE.source_holders, "th_HS2_top_psa", "th_HS2", 38.0)
     with caplog.at_level(logging.WARNING):
         active = _place_source("th_HS2", 38.0, stack, r=45.0, phi=30.0)
-    assert active == pytest.approx([0, 0, -44.0], abs=0.02)
+    assert active == pytest.approx([0, 0, -43.5], abs=0.02)
     assert "r_in_mm is 45.0 mm" in caplog.text
 
 
