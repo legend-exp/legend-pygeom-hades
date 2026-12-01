@@ -243,13 +243,11 @@ def make_lateral_holder(
     materials: HadesMaterialRegistry,
     endcap_radius: float = 0.0,
 ) -> geant4.LogicalVolume:
-    """Create the acrylic ring around the cryostat side with a radial hole.
+    """Create the acrylic ring around the cryostat side, with a radial hole for the source.
 
-    `source_holder` is ``hardware/source_holders/lat``. The bore of the ring is
-    larger by a safety gap (see :data:`.solids.SAFETY_GAP_IN_MM`) than its drawn
-    inner diameter or, if wider, than the endcap of radius `endcap_radius` (mm).
-    The outer diameter does not change, so the source keeps its distance from
-    the cryostat axis.
+    `source_holder` is ``hardware/source_holders/lat``. If the endcap of radius
+    `endcap_radius` (mm) does not fit in the bore, the bore is widened to it. The
+    outer diameter does not change.
     """
     g = SAFETY_GAP_IN_MM
     r_out = source_holder.outer_width_in_mm / 2
@@ -345,16 +343,10 @@ def make_top_holder(
 ) -> geant4.LogicalVolume:
     """Create a top holder stack as one acrylic volume, with z = 0 at the plate top, pointing down.
 
-    The steps and spigots between the pieces are not built: the walls have the
-    diameters of PL0, which all pieces share. The holder ends a safety gap above
-    the top of the endcap of radius `endcap_radius` (mm), and its pocket is
-    larger by safety gaps than the source. At the bottom:
-
-    - PL0 on an endcap that fits its recess: the recess goes over the endcap;
-    - PL0 on a wider endcap (the new PL0 of the larger cryostats, dimensions not
-      documented): the wall stands on a foot `foot_height` mm thick, which goes
-      around the endcap with a wall as thick and as deep as the standard recess;
-    - another base piece (e.g. "4-1", built as PL1): it stands on its spigot.
+    All pieces have the diameters of PL0, and the steps and spigots that join them
+    are not built. At the bottom, PL0 fits over the endcap of radius
+    `endcap_radius` (mm) with its recess, or on a wider endcap stands on a foot
+    `foot_height` mm thick. Another base piece (e.g. "4-1") stands on its spigot.
     """
     g = SAFETY_GAP_IN_MM
     pl0 = source_holders.top_pl0
@@ -464,31 +456,18 @@ def place_source(
     """Build the source of a run with its source holder and place them in `mother_lv`.
 
     `hardware` is the ``hardware`` folder of hades-metadata. The origin of
-    `mother_lv` is at the cryostat top, with z pointing down. `axis_in_mm` is the
-    value of r on the cryostat axis (see :func:`source_xyz`).
+    `mother_lv` is at the cryostat top, with z pointing down. The meaning of
+    `source_position` on each table is described in the README of
+    ``hardware/configuration`` in hades-metadata.
 
-    For an ``am_HS1`` lateral scan on the scanning table, `lateral_scan` has the
-    keys ``endcap_radius_in_mm`` and ``arm_offset_in_mm``. r is then the gap
-    between the collimator and the side of the endcap. The beam axis of the
-    collimator is horizontal, at the depth z - ``arm_offset_in_mm`` below the
-    cryostat top, and points to the cryostat axis from the +y side.
-
-    For a top run on a static table, `stack` is the source holder stack (see
-    :func:`top_stack`). The source sits in the pocket of its plate, on the
-    cryostat axis. A warning is logged if ``r_in_mm`` is not 0, or if
-    ``z_in_mm`` differs by more than 5 mm from the height of the active part of
-    the source.
-
-    For a lateral ``th_HS2`` run on a static table, the source sits on the +y
-    side with the centre of its active part at the depth z below the cryostat
-    top. With `lateral_holder` ``ring`` it is in the hole of the lateral ring,
-    which fixes the distance from the cryostat axis, so r and phi are not used.
-    With ``makeshift`` (the first runs on the larger cryostats) no holder is
-    built, and the copper holder of the source is r away from the side of the
-    endcap of radius `endcap_radius_in_mm`.
-
-    `endcap_radius_in_mm` also sets the shape of the top holder and the bore of
-    the lateral ring (see :func:`make_top_holder`, :func:`make_lateral_holder`).
+    `axis_in_mm` is the value of r on the cryostat axis (see :func:`source_xyz`).
+    `lateral_scan` (keys ``endcap_radius_in_mm`` and ``arm_offset_in_mm``) is given
+    for an ``am_HS1`` lateral scan on the scanning table. `stack` is the source
+    holder stack of a top run on a static table (see :func:`top_stack`).
+    `lateral_holder` is the holder of a lateral ``th_HS2`` run: ``ring``, or
+    ``makeshift`` (no holder is built). `endcap_radius_in_mm` sets the shape of the
+    source holders (see :func:`make_top_holder`, :func:`make_lateral_holder`) and
+    the position of a source without holder.
     """
     if source_type not in ["am_HS1", "th_HS2"] and position == "lat":
         msg = f"lateral position not implemented for source type {source_type}"

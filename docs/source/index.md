@@ -3,8 +3,6 @@
 Python package containing the Monte Carlo geometry implementation of the LEGEND
 HPGe characterization test stand in HADES.
 
-::: warning This package is currently in an early development stage! :::
-
 This geometry can be used as an input to the
 [remage](https://remage.readthedocs.io/en/stable/) simulation software.
 
@@ -30,25 +28,23 @@ pip install -e .
 ## Usage as CLI tool
 
 After installation, the CLI utility `legend-pygeom-hades` is provided on your
-`$PATH`. This CLI utility is the primary way to interact with this package. For
-now, you can find usage docs by running:
+`$PATH`. This CLI utility is the primary way to interact with this package. The
+full list of options is printed by:
 
 ```console
 $ legend-pygeom-hades -h
 ```
 
-In the simplest case, you can create a usable geometry file with:
+The geometry of a run is built from the private LEGEND metadata (see
+{doc}`metadata`). To write the geometry of one run to a GDML file:
 
 ```console
-$ legend-pygeom-hades hades.gdml --config <FILE>
+$ legend-pygeom-hades --detector V07302A --campaign c1 \
+    --measurement am_HS1_top_dlt --run run0001 hades.gdml
 ```
 
-More details on the configuration file are given in {doc}`configuration`.
-
-## Extra metadata
-
-Some additional metadata is needed to describe the vacuum cryostat test stand
-geometry. This is described in {doc}`metadata`.
+How to select a run, or to describe a measurement in a configuration file, is
+explained in {doc}`configuration`.
 
 ## Next steps
 
@@ -56,9 +52,9 @@ geometry. This is described in {doc}`metadata`.
 :maxdepth: 1
 :caption: User Manual
 
-Configuration <configuration>
-Extra metadata format <metadata>
 Geometry description <description>
+Metadata <metadata>
+Configuration <configuration>
 Naming conventions <naming>
 Visualisation <vis>
 Package API reference <api/modules>
@@ -66,6 +62,8 @@ Package API reference <api/modules>
 
 ## Related projects
 
+- [hades-metadata](https://github.com/legend-exp/hades-metadata) (private):
+  dimensions of the test stand and configuration of each run.
 - [legend-pygeom-hpges](https://github.com/legend-exp/legend-pygeom-hpges):
   high-purity germanium detector geometries for radiation transport simulations.
 - [legend-pygeom-tools](https://github.com/legend-exp/legend-pygeom-tools):

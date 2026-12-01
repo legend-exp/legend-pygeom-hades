@@ -42,63 +42,24 @@ def construct(
     public_geometry: bool = False,
     plot_profiles: bool = False,
 ) -> geant4.Registry:
-    """Construct the HADES geometry.
+    """Construct the HADES geometry of one run.
 
-    Returns the registry containing the world volume. The dimensions of all
-    components are read from the HADES metadata (``hardware/`` folder).
+    Returns the registry containing the world volume. The format of `config` is
+    described in :doc:`/configuration`.
 
     Parameters
     ----------
     config
-      configuration dictionary defining the geometry. It can name a run of
-      hades-metadata (``hardware/configuration``) with ``run_key``, in the
-      format ``<detector>-<campaign>-<measurement>-<run>``:
-
-      .. code-block:: yaml
-
-          run_key: V07302A-c1-am_HS1_top_dlt-run0001
-
-      The other top-level keys of `config` then replace the fields of that run
-      (e.g. ``source_position``). Otherwise, `config` gives the run fields
-      directly, e.g.,
-
-      .. code-block:: yaml
-
-          detector: V13049A
-          measurement: th_HS2_top_psa
-          daq_settings:
-            flashcam:
-              card_interface: efb1
-          source_position:
-            phi_in_deg: 0.0
-            r_in_mm: 0.0
-            z_in_mm: 38.0
-
-      The card interface gives the measurement table (``efb1``: static table 1,
-      ``efb2``: static table 2, ``efb3``: scanning table, without lead castle),
-      except for the runs listed in ``hardware/setup/table_exceptions``. The
-      lead castle of the table is taken at ``run_start_time`` (format
-      ``YYMMDDTHHMMSS``), or for the current setup if it is missing.
-      Without ``source_position``, no source is built. This is the case for
-      background runs (measurement ``bkg``). A source that is not described in
-      ``hardware/sources`` is also not built, with a warning. For top scans on the
-      scanning table, ``r_in_mm`` is the arm position and the cryostat axis is
-      taken from the ``am_HS1_top_dlt`` runs of ``campaign`` (see
-      :func:`.sources.scanning_axis_in_mm`).
-      For lateral scans on the scanning table, ``r_in_mm`` is the gap between
-      the collimator and the side of the endcap, and ``z_in_mm`` the position of
-      the arm (see :func:`.sources.place_source`). For top runs on the static
-      tables, the source sits on the source holder stack of the measurement
-      (``hardware/source_holders/top_stacks``, see :func:`.sources.top_stack`),
-      and ``z_in_mm`` is only checked against the source height. On the
-      cryostats wider than the standard holders, the holders used at
-      ``run_start_time`` (``hardware/source_holders/large_endcap``) are built
-      with assumed dimensions.
+        configuration of the run: the fields of a run configuration of
+        hades-metadata (``hardware/configuration``), or a ``run_key``
+        (``<detector>-<campaign>-<measurement>-<run>``) whose fields are replaced
+        by the other keys of `config`.
     public_geometry
-      if true, uses the public geometry metadata instead of the LEGEND-internal
-      legend-metadata. Not possible with ``run_key``.
+        if true, build the dummy geometry from the metadata shipped with this
+        package. Not possible with ``run_key``.
     plot_profiles
-        if true, plots the profiles of the volumes in the geometry using matplotlib.
+        if true, plot the r-z profiles of the volumes in the cryostat with
+        matplotlib.
     """
 
     lmeta = None

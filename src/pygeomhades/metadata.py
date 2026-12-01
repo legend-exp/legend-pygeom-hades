@@ -12,6 +12,8 @@ log = logging.getLogger(__name__)
 
 
 class PublicLegendMetadataProxy:
+    """Dummy legend-metadata, from the files shipped with this package."""
+
     def __init__(self):
         dummy = TextDB(resources.files("pygeomhades") / "configs/dummy/diodes")
         self.hardware = AttrsDict(
@@ -20,6 +22,8 @@ class PublicLegendMetadataProxy:
 
 
 class PublicHadesMetadataProxy:
+    """Dummy hades-metadata, from the files shipped with this package."""
+
     def __init__(self):
         dummy = TextDB(resources.files("pygeomhades") / "configs/dummy")
         self.hardware = AttrsDict(
@@ -55,28 +59,11 @@ class _DummyProxy:
 
 
 def parse_measurement(measurement: str) -> AttrsDict:
-    """Parse a measurement string into its components.
+    """Split a measurement name ``{source}_{HSX}_{position}_{id}`` into its parts.
 
-    The measurement string is expected to be in the format
-    ``{source}_{HSX}_{position}_{ID}``, e.g. "am_HS1_top_dlt". The background
-    measurement "bkg" has no source.
-
-    For more details see
-    [link](https://legend-exp.atlassian.net/wiki/spaces/LEGEND/pages/1826750480/Analysis+of+characterization+data+WIP).
-
-    Parameters
-    ----------
-    measurement
-        The measurement string, e.g., "am_HS1_top_dlt".
-
-    Returns
-    -------
-    AttrsDict
-        A dictionary with keys "source", "position", and "id" containing the
-        parsed components of the measurement string.  For example, for
-        "am_HS1_top_dlt", the returned dictionary would be ``{"source":
-        "am_HS1", "position": "top", "id": "dlt"}``. For "bkg", all values are
-        ``None``.
+    Returns a dictionary with the keys ``source``, ``position`` and ``id``, e.g.
+    ``{"source": "am_HS1", "position": "top", "id": "dlt"}`` for
+    ``am_HS1_top_dlt``. For ``bkg`` (no source), all values are ``None``.
     """
 
     if measurement == "bkg":
