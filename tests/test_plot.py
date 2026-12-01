@@ -66,3 +66,8 @@ def test_profile():
     profile = get_profile(generic_polycone)
     assert profile["r"] == [0, 0, 10, 0, 0]
     assert profile["z"] == [2, 2, 5, 5, 2]
+
+    tube = pyg4ometry.geant4.solid.Tubs("test_tube", 2, 5, 10, 0, 2 * np.pi, reg)
+    profile = get_profile(tube)
+    assert profile["r"] == [2, 5, 5, 2, 2]
+    assert profile["z"] == [-5, -5, 5, 5, -5]

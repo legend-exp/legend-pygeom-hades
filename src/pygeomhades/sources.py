@@ -135,12 +135,12 @@ def make_source(
         )
         outer = lv(
             tube(
-                "source_envelope_vacuum",
+                "source_envelope_air",
                 ring.width_max_in_mm / 2 + g,
                 ring.height_in_mm + 2 * g,
                 registry,
             ),
-            materials.vacuum,
+            materials.air,
         )
         place(foil, outer, registry)
         place(al_ring, outer, registry)

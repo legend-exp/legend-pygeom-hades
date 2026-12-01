@@ -367,7 +367,9 @@ def test_foil(detector: str, has_foil: bool):
     crystal_front = foil_bottom + SAFETY_GAP_IN_MM
 
     meta = (PublicHadesMetadataProxy() if public_geom else HadesMetadata()).hardware
-    top_wall = meta.cryostat[detector].cryostat.top_thickness_in_mm
+    cryostat = meta.cryostat[detector].cryostat
+    cavity = reg.logicalVolumeDict["cryostat_vacuum"].solid
+    cavity_centre = cryostat.top_thickness_in_mm + cavity.pDz / 2
     position = meta.cryostat[detector].detector.position_in_mm
-    assert crystal_front == pytest.approx(position - top_wall)
+    assert crystal_front == pytest.approx(position - cavity_centre)
     assert wrap_end == pytest.approx(foil_top - SAFETY_GAP_IN_MM)

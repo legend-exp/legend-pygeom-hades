@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import logging
+
 import pytest
 from dbetto import AttrsDict
 from pyg4ometry import geant4
 
 from pygeomhades.cryostat import (
+    make_cryostat,
     make_foil,
     make_holder,
     make_vacuum_cavity,
@@ -30,12 +33,19 @@ def test_make_cavity():
         }
     )
 
-    reg = geant4.Registry()
+    reg, mats = registries()
     lv = make_vacuum_cavity(cryostat, reg)
-    assert isinstance(lv, geant4.LogicalVolume)
+    assert isinstance(lv.solid, geant4.solid.Tubs)
+    assert lv.solid.pRMax == 99
+    assert lv.solid.pDz == 198
+
+    lv = make_cryostat(cryostat, reg, mats)
+    assert isinstance(lv.solid, geant4.solid.Tubs)
+    assert lv.solid.pRMax == 100
+    assert lv.solid.pDz == 200
 
 
-def test_make_wrap():
+def test_make_wrap(caplog):
     wrap = AttrsDict(
         {
             "outer": {
@@ -55,9 +65,13 @@ def test_make_wrap():
     assert max(wrap_lv.solid.pRMin) == 49
     assert max(wrap_lv.solid.pZpl) == 100
 
+    assert "widening" not in caplog.text
+
     # a cup narrower than the crystal is widened to a safety gap around it
-    wrap_lv = make_wrap(wrap, 49.5, 120, *registries())
+    with caplog.at_level(logging.WARNING):
+        wrap_lv = make_wrap(wrap, 49.5, 120, *registries())
     assert max(wrap_lv.solid.pRMin) == pytest.approx(49.5 + SAFETY_GAP_IN_MM)
+    assert "widening" in caplog.text
 
     # a cup longer than the space in the holder is cut at its open end
     wrap_lv = make_wrap(wrap, 45, 98.5, *registries())

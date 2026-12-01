@@ -2,21 +2,23 @@
 
 from __future__ import annotations
 
-import numpy as np
+import logging
+
 from dbetto import AttrsDict
 from pyg4ometry import geant4
 
 from .materials import HadesMaterialRegistry
 from .solids import SAFETY_GAP_IN_MM, polycone, tube
 
+log = logging.getLogger(__name__)
+
 
 def make_vacuum_cavity(
     cryostat: AttrsDict, registry: geant4.Registry
 ) -> geant4.LogicalVolume:
-    """Construct the vacuum cavity of the cryostat.
+    """Construct the vacuum cavity of the cryostat, a cylinder centred at z = 0.
 
     `cryostat` is the ``cryostat`` block of ``hardware/cryostat/<detector>``.
-    The cavity starts at z = 0.
     """
     radius = cryostat.width_in_mm / 2 - cryostat.side_thickness_in_mm
     height = (
@@ -24,35 +26,23 @@ def make_vacuum_cavity(
         - cryostat.top_thickness_in_mm
         - cryostat.bottom_thickness_in_mm
     )
-    vacuum_cavity = geant4.solid.GenericPolycone(
-        "cryostat_vacuum",
-        0.0,
-        2.0 * np.pi,
-        pR=[0.0, radius, radius, 0.0],
-        pZ=[0.0, 0.0, height, height],
-        lunit="mm",
-        aunit="rad",
-        registry=registry,
-    )
-    return geant4.LogicalVolume(
-        vacuum_cavity, "G4_Galactic", "cryostat_vacuum", registry
-    )
+    solid = tube("cryostat_vacuum", radius, height, registry)
+    return geant4.LogicalVolume(solid, "G4_Galactic", "cryostat_vacuum", registry)
 
 
 def make_cryostat(
     cryostat: AttrsDict, registry: geant4.Registry, materials: HadesMaterialRegistry
 ) -> geant4.LogicalVolume:
-    """Create the cryostat as a full cylinder.
+    """Create the cryostat as a full cylinder centred at z = 0.
 
     The vacuum cavity (see :func:`make_vacuum_cavity`) is placed inside it, so
     the walls are the aluminium around the cavity. `cryostat` is the
-    ``cryostat`` block of ``hardware/cryostat/<detector>``. z = 0 is the
-    cryostat top.
+    ``cryostat`` block of ``hardware/cryostat/<detector>``.
     """
-    r_out = cryostat.width_in_mm / 2
-    solid = polycone(
+    solid = tube(
         "cryostat_wall_aluminium",
-        [(0, 0, r_out), (cryostat.height_in_mm, 0, r_out)],
+        cryostat.width_in_mm / 2,
+        cryostat.height_in_mm,
         registry,
     )
     return geant4.LogicalVolume(
@@ -75,7 +65,16 @@ def make_wrap(
     open end.
     """
     r_out = wrap.outer.radius_in_mm
-    r_in = max(wrap.inner.radius_in_mm, crystal_radius + SAFETY_GAP_IN_MM)
+    r_in = wrap.inner.radius_in_mm
+    if r_in < crystal_radius + SAFETY_GAP_IN_MM:
+        r_in = crystal_radius + SAFETY_GAP_IN_MM
+        log.warning(
+            "wrap inner radius (%g mm) is not larger than the crystal radius "
+            "(%g mm), widening it to %g mm",
+            wrap.inner.radius_in_mm,
+            crystal_radius,
+            r_in,
+        )
     top = wrap.outer.height_in_mm - wrap.inner.height_in_mm
     height = min(wrap.outer.height_in_mm, max_height)
 
@@ -162,7 +161,8 @@ def make_holder(
             planes += bottom_planes
 
     elif det_type == "bege":
-        # cup open at z = 0, closed at the top, with one ring
+        # cup open at z = 0 (towards the cryostat top), closed at its
+        # bottom, with one ring
         rings = holder.rings
         r_max = rings.radius_in_mm
         start = rings.position_top_ring_in_mm
