@@ -12,11 +12,15 @@ from pygeomhades.metadata import (
     PublicHadesMetadataProxy,
     parse_measurement,
 )
+from pygeomhades.solids import SAFETY_GAP_IN_MM
 from pygeomhades.sources import (
+    make_lateral_holder,
     make_th_plates,
+    make_top_holder,
     place_source,
     scanning_axis_in_mm,
     source_xyz,
+    top_holder_height,
     top_stack,
 )
 
@@ -104,7 +108,10 @@ def _active_position(lv, rotation, position):
         pv_position = rotation @ np.array(pv.position.eval()) + position
         if pv.name == "source_active":
             return pv_position
-        pv_rotation = rotation @ transformation.tbxyz2matrix(pv.rotation.eval())
+        # GDML rotations rotate the frame: the daughter is turned by the inverse
+        pv_rotation = rotation @ np.linalg.inv(
+            transformation.tbxyz2matrix(pv.rotation.eval())
+        )
         found = _active_position(pv.logicalVolume, pv_rotation, pv_position)
         if found is not None:
             return found
@@ -118,6 +125,7 @@ def _place_source(
     position: str = "top",
     r: float = 0.0,
     phi: float = 0.0,
+    **kwargs,
 ) -> np.ndarray:
     reg = geant4.Registry()
     world = geant4.LogicalVolume(
@@ -133,6 +141,7 @@ def _place_source(
         reg,
         HadesMaterialRegistry(reg),
         stack=stack,
+        **kwargs,
     )
     return _active_position(world, np.eye(3), np.zeros(3))
 
@@ -208,3 +217,72 @@ def test_lateral_th_source_position():
     assert on_axis[1] > HARDWARE.source_holders.lat.inner_width_in_mm / 2
     off_axis = _place_source("th_HS2", 60.0, position="lat", r=29.0, phi=45.0)
     assert off_axis == pytest.approx(on_axis)
+
+
+R_LARGE = 114.3 / 2
+
+
+def test_top_stack_on_endcap():
+    # the "4-1" extension, built as PL1, stands on the endcap top in place of PL0
+    holders = HARDWARE.source_holders
+    stack = top_stack(holders, "th_HS2_top_psa", "th_HS2", 53.0, base="top_pl1")
+    assert list(stack["pieces"]) == ["top_pl1"]
+    height = top_holder_height(holders, stack)
+    assert height == pytest.approx(holders.top_pl1.height_in_mm + 2, abs=0.01)
+    # Th 3.5 mm above the copper base, which rests on the plate top
+    active = _place_source("th_HS2", 53.0, stack, endcap_radius_in_mm=R_LARGE)
+    assert active == pytest.approx([0, 0, -(height + 3.5)], abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("base", "radius"),
+    [("top_pl0", 101.6 / 2), ("top_pl0", R_LARGE), ("top_pl1", R_LARGE)],
+)
+def test_top_holder_clears_endcap(base: str, radius: float):
+    holders = HARDWARE.source_holders
+    stack = top_stack(holders, "co_HS5_top_hvs", "co_HS5", 38.0, base=base)
+    reg = geant4.Registry()
+    solid = make_top_holder(
+        holders, stack, reg, HadesMaterialRegistry(reg), endcap_radius=radius
+    ).solid
+    # z points down from the plate top; the endcap top is at the stack height
+    endcap_top = top_holder_height(holders, stack)
+    assert max(solid.pZpl) > endcap_top - 2 * SAFETY_GAP_IN_MM
+    for z, r_min in zip(solid.pZpl, solid.pRMin, strict=True):
+        if z > endcap_top:
+            assert r_min > radius
+
+
+def test_lateral_ring_large_endcap():
+    lat = HARDWARE.source_holders.lat
+    reg = geant4.Registry()
+    ring = make_lateral_holder(lat, reg, HadesMaterialRegistry(reg), R_LARGE).solid
+    assert ring.obj1.pRMin == pytest.approx(R_LARGE + SAFETY_GAP_IN_MM)
+    assert ring.obj1.pRMax == lat.outer_width_in_mm / 2
+
+
+def test_lateral_th_makeshift(caplog):
+    reg = geant4.Registry()
+    world = geant4.LogicalVolume(
+        geant4.solid.Box("world", 2000, 2000, 2000, reg), "G4_AIR", "world", reg
+    )
+    pos = AttrsDict({"phi_in_deg": 0.0, "r_in_mm": 4.0, "z_in_mm": 52.0})
+    with caplog.at_level(logging.WARNING):
+        place_source(
+            HARDWARE,
+            "th_HS2",
+            "lat",
+            pos,
+            world,
+            reg,
+            HadesMaterialRegistry(reg),
+            endcap_radius_in_mm=R_LARGE,
+            lateral_holder="makeshift",
+        )
+    assert "makeshift" in caplog.text
+    assert "source_holder_pmma" not in reg.physicalVolumeDict
+    # the wide end of the copper holder is 4 mm from the endcap
+    th = HARDWARE.sources.th_HS2
+    active = _active_position(world, np.eye(3), np.zeros(3))
+    distance = 4.0 + th.capsule.height_in_mm / 2 + th.offset_height_in_mm.lat
+    assert active == pytest.approx([0, R_LARGE + distance, 52.0], abs=0.01)

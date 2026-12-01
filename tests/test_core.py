@@ -384,3 +384,37 @@ def test_front_layers(detector: str, layers: list[str]):
     else:
         wrap_end = wrap.position.eval()[2] + wrap_solid.pZpl[1]
     assert wrap_end == pytest.approx(surface - SAFETY_GAP_IN_MM)
+
+
+@pytest.mark.skipif(public_geom, reason="needs the private hades-metadata")
+@pytest.mark.parametrize(
+    ("run_key", "plate_top"),
+    [
+        # Aug 2021: the pieces stand on the endcap top, "4-1" (built as PL1) as base
+        ("V08682A-c1-th_HS2_top_psa-run0001", 50.1),
+        # exception: the only new PL0 was on another detector (HADES elog 248)
+        ("V09724A-c1-co_HS5_top_hvs-run0001", 50.1),
+        # from Dec 2021: the new wide PL0, at the standard height
+        ("V09374A-c1-th_HS2_top_psa-run0001", 40.0),
+        ("V14673A-c1-th_HS2_top_psa-run0001", 40.0),
+    ],
+)
+def test_large_endcap_top_holder(run_key: str, plate_top: float, caplog):
+    reg = construct(AttrsDict({"run_key": run_key}))
+    assert "building approximate ones" in caplog.text
+    holder = reg.physicalVolumeDict["source_holder_pmma"]
+    assert -holder.position.eval()[2] == pytest.approx(plate_top, abs=0.01)
+
+
+@pytest.mark.skipif(public_geom, reason="needs the private hades-metadata")
+@pytest.mark.parametrize(
+    ("run_key", "ring"),
+    [
+        ("V08682A-c1-th_HS2_lat_psa-run0001", False),
+        ("V14673A-c1-th_HS2_lat_psa-run0001", True),
+    ],
+)
+def test_large_endcap_lateral_holder(run_key: str, ring: bool):
+    reg = construct(AttrsDict({"run_key": run_key}))
+    assert ("source_holder_pmma" in reg.physicalVolumeDict) == ring
+    assert "source_active" in reg.physicalVolumeDict

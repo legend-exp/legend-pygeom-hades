@@ -90,7 +90,10 @@ def construct(
       the arm (see :func:`.sources.place_source`). For top runs on the static
       tables, the source sits on the source holder stack of the measurement
       (``hardware/source_holders/top_stacks``, see :func:`.sources.top_stack`),
-      and ``z_in_mm`` is only checked against the source height.
+      and ``z_in_mm`` is only checked against the source height. On the
+      cryostats wider than the standard holders, the holders used at
+      ``run_start_time`` (``hardware/source_holders/large_endcap``) are built
+      with assumed dimensions.
     public_geometry
       if true, uses the public geometry metadata instead of the LEGEND-internal
       legend-metadata. Not possible with ``run_key``.
@@ -130,6 +133,12 @@ def construct(
     profiles = {}
     hpge_name = config.detector
     source_position = config.get("source_position")
+    # the setup at the start of the run, or the current one
+    date = (
+        f"20{config.run_start_time}Z"
+        if "run_start_time" in config
+        else datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    )
 
     measurement = parse_measurement(config.measurement)
     position = measurement.position
@@ -290,23 +299,37 @@ def construct(
             )
             log.warning(msg)
 
-        # the top sources other than am_HS1 sit on a stack of holder pieces
+        # the holders used on the cryostats wider than the standard holders
+        # depend on the date, their dimensions are not documented
+        holders = hmeta.hardware.source_holders
+        large = AttrsDict({"top_base": "wide_pl0", "lateral": "ring"})
+        if cryostat.width_in_mm > holders.top_pl0.recess_width_in_mm:
+            large = AttrsDict(
+                holders.large_endcap.on(date)
+                | holders.large_endcap_exceptions.get(hpge_name, {}).get(
+                    config.measurement, {}
+                )
+            )
+            log.warning(
+                "the source holders of the %s mm cryostat are not documented "
+                "(hades-metadata#10), building approximate ones: top base %s, "
+                "lateral holder %s",
+                cryostat.width_in_mm,
+                large.top_base,
+                large.lateral,
+            )
+
+        # the top sources other than am_HS1 sit on a stack of holder pieces. The
+        # "4-1" extension is built as PL1, whose dimensions are documented
         stack = None
         if position == "top":
-            holders = hmeta.hardware.source_holders
             stack = top_stack(
-                holders, config.measurement, source_type, source_position.z_in_mm
+                holders,
+                config.measurement,
+                source_type,
+                source_position.z_in_mm,
+                base="top_pl1" if large.top_base == "4-1" else "top_pl0",
             )
-            if (
-                stack is not None
-                and cryostat.width_in_mm
-                > holders[stack["pieces"][0]].recess_width_in_mm
-            ):
-                log.warning(
-                    "the top source holder of the %s mm cryostat is not documented "
-                    "(hades-metadata#10), building the one of the standard cryostat",
-                    cryostat.width_in_mm,
-                )
 
         place_source(
             hmeta.hardware,
@@ -319,6 +342,8 @@ def construct(
             axis_in_mm=axis_in_mm,
             lateral_scan=lateral_scan,
             stack=stack,
+            endcap_radius_in_mm=cryostat.width_in_mm / 2,
+            lateral_holder=large.lateral,
         )
 
     # the static tables have a lead castle standing on the bottom plate
@@ -335,11 +360,7 @@ def construct(
 
         # the castle of each table depends on the date of the run (validity in
         # hardware/setup/table_castles); without a date, the current setup
-        castles = setup.table_castles.on(
-            f"20{config.run_start_time}Z"
-            if "run_start_time" in config
-            else datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        )
+        castles = setup.table_castles.on(date)
         castle = setup.lead_castle[castles[table]]
         z = plate_depth_in_mm - castle.base.height_in_mm / 2 - SAFETY_GAP_IN_MM
         place_lead_castle(castle, z, lab_lv, reg, mats)
