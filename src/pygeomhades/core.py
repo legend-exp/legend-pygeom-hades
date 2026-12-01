@@ -140,8 +140,6 @@ def construct(
         hmeta.hardware.cryostat[hpge_name],
     )
     cryostat = hpge.hades.cryostat
-    # the vacuum cavity starts below the top wall of the cryostat
-    top_wall = cryostat.top_thickness_in_mm
 
     reg = geant4.Registry()
     mats = HadesMaterialRegistry(reg)
@@ -158,17 +156,18 @@ def construct(
     place(lab_lv, world_lv, reg, rotation=(0, np.pi, 0))
 
     # the cryostat is a full aluminium cylinder, its walls are the part around
-    # the vacuum cavity
+    # the vacuum cavity. Its top is at z = 0 in the lab.
     cryostat_lv = make_cryostat(cryostat, reg, mats)
-    place(cryostat_lv, lab_lv, reg)
-    profiles["cryo"] = get_profile(cryostat_lv.solid) | {"offset": 0}
+    cryostat_centre = cryostat.height_in_mm / 2
+    place(cryostat_lv, lab_lv, reg, z=cryostat_centre)
+    profiles["cryo"] = get_profile(cryostat_lv.solid) | {"offset": cryostat_centre}
 
+    # the vacuum cavity starts below the top wall of the cryostat. A depth
+    # below the cryostat top minus cavity_centre is a z in the cavity.
     cavity_lv = make_vacuum_cavity(cryostat, reg)
-
-    # save the info for plotting
-    profiles["cavity"] = get_profile(cavity_lv.solid) | {"offset": top_wall}
-
-    place(cavity_lv, cryostat_lv, reg, z=top_wall)
+    cavity_centre = cryostat.top_thickness_in_mm + cavity_lv.solid.pDz / 2
+    place(cavity_lv, cryostat_lv, reg, z=cavity_centre - cryostat_centre)
+    profiles["cavity"] = get_profile(cavity_lv.solid) | {"offset": cavity_centre}
 
     # the Mylar foil of the BEGe cryostats lies on the crystal front face,
     # under the closed end of the wrap. front is the depth of the surface that
@@ -178,7 +177,7 @@ def construct(
         foil_lv = make_foil(hpge.hades.foil, hpge.geometry.radius_in_mm, reg)
         front -= hpge.hades.foil.thickness_in_mm + SAFETY_GAP_IN_MM
 
-        z = front + hpge.hades.foil.thickness_in_mm / 2 - top_wall
+        z = front + hpge.hades.foil.thickness_in_mm / 2 - cavity_centre
         place(foil_lv, cavity_lv, reg, z=z)
 
     # construct the wrap. As in the vendor assembly drawings, its closed end
@@ -199,18 +198,18 @@ def construct(
         mats,
     )
 
-    z = wrap_top - top_wall
+    z = wrap_top - cavity_centre
     place(wrap_lv, cavity_lv, reg, z=z)
 
-    profiles["wrap"] = get_profile(wrap_lv.solid) | {"offset": z + top_wall}
+    profiles["wrap"] = get_profile(wrap_lv.solid) | {"offset": z + cavity_centre}
 
     # construct the holder
     holder_lv = make_holder(holder.geometry, hpge.type, reg, mats)
 
-    z = holder.position_in_mm - top_wall
+    z = holder.position_in_mm - cavity_centre
     place(holder_lv, cavity_lv, reg, z=z)
 
-    profiles["holder"] = get_profile(holder_lv.solid) | {"offset": z + top_wall}
+    profiles["holder"] = get_profile(holder_lv.solid) | {"offset": z + cavity_centre}
 
     # construct the hpge, for now do not allow cylindrical asymmetry
     detector_lv = make_hpge(hpge, registry=reg, allow_cylindrical_asymmetry=False)
@@ -219,13 +218,13 @@ def construct(
     # this is the top of the crystal for the holder and wrap, but it's the p+
     # contact for the detector
     extra_offset = max(detector_lv.get_profile()[1])
-    z = hpge.hades.detector.position_in_mm - top_wall + extra_offset
+    z = hpge.hades.detector.position_in_mm - cavity_centre + extra_offset
 
     # we need to flip the detector axes when placing it in the cryostat
     pv = place(detector_lv, cavity_lv, reg, z=z, rotation=(0, np.pi, 0))
 
     profiles["detector"] = get_profile(detector_lv.solid, flip=True) | {
-        "offset": z + top_wall
+        "offset": z + cavity_centre
     }
 
     # register the detector info for remage

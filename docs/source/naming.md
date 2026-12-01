@@ -39,7 +39,7 @@ the others.
 | `source_capsule_pmma`           | PMMA (acrylic)        | capsule of the Am-241 (HS6) source                                 |
 | `source_foil_hdpe`              | polyethylene (HDPE)   | foil that carries the Ba-133 and Co-60 sources                     |
 | `source_ring_aluminium`         | aluminium             | ring around the foil of the Ba-133 and Co-60 sources               |
-| `source_envelope_vacuum`        | vacuum                | volume that contains foil and ring of the Ba-133 and Co-60 sources |
+| `source_envelope_air`           | air                   | volume that contains foil and ring of the Ba-133 and Co-60 sources |
 | `source_epoxy`                  | epoxy                 | epoxy on the Th-228 source, inside the capsule                     |
 | `source_collimator_copper`      | copper                | collimator of the Am-241 (HS1) source                              |
 | `source_collimator_channel_air` | air                   | channel from the capsule to the surface of the collimator          |

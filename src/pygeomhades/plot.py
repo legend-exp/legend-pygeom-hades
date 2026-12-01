@@ -48,9 +48,10 @@ def plot_profiles(
 
 
 def get_profile(
-    solid: geant4.solid.GenericPolycone | geant4.solid.Polycone, flip: bool = False
+    solid: geant4.solid.GenericPolycone | geant4.solid.Polycone | geant4.solid.Tubs,
+    flip: bool = False,
 ) -> dict[str, list[float]]:
-    """Get the (r,z) pairs making up the profile of a solid. Only works for polycones.
+    """Get the (r,z) pairs making up the profile of a polycone or a full-turn tube.
 
     Parameters
     ----------
@@ -71,6 +72,13 @@ def get_profile(
         return {
             "z": [sign * zt for zt in [*solid.pZpl, *solid.pZpl[::-1], solid.pZpl[0]]],
             "r": [*solid.pRMin, *solid.pRMax[::-1], solid.pRMin[0]],
+        }
+    if isinstance(solid, geant4.solid.Tubs):
+        # pDz is the full length, the tube is centred at z = 0
+        half = sign * solid.pDz / 2
+        return {
+            "z": [-half, -half, half, half, -half],
+            "r": [solid.pRMin, solid.pRMax, solid.pRMax, solid.pRMin, solid.pRMin],
         }
     msg = f"Solid of type {type(solid)} is not supported for profile extraction."
     raise ValueError(msg)
