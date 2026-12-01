@@ -1,15 +1,34 @@
 # Description of the geometry
 
-The geometry of the HADES test stand consists of the HPGe detector in a vacuum
-cryostat, with various possible sources and an outer lead shield (in some
-measurements).
+The geometry describes one measurement of an HPGe detector at the HADES test
+stand. It contains:
 
-During detector characterisation a very large number of measurements are
-performed. This package allows to easily generate the geometry for any
-measurement and run (see {doc}`configuration`).
+- the detector in its vacuum cryostat: the aluminium endcap, the detector
+  holder, the HDPE wrap around the detector and, for some cryostats, thin foils
+  on the detector front face.
+- the radioactive source of the measurement, with its capsule, its collimator or
+  copper holder, and the acrylic source holder that fixes it to the cryostat.
+- on the two static tables, the lead castle around the cryostat and the
+  aluminium plate it stands on. The scanning table has no lead castle.
 
-A more detailed description can be found in
-[[link]](https://www.research.unipd.it/retrieve/aaa7ce91-013d-4975-8827-c0eff2fb37af/Thesis_Valentina_Biancacci.pdf).
+Which parts are built, and where, follows from the configuration of the run:
+detector, measurement, measurement table and date (see {doc}`configuration`).
+The dimensions of all parts are read from the metadata (see {doc}`metadata`).
+The parts, the meaning of each dimension and the documents the values come from
+are described in the README files of
+[hades-metadata](https://github.com/legend-exp/hades-metadata) (private). The
+test stand itself is described in L-Note 21-001, and the simulated geometry in
+Sec. III.A of L-Note 26-001 (see the references in hades-metadata).
+
+## Coordinates
+
+All lengths are in mm. The origin is the centre of the outer surface of the
+cryostat top, on the cryostat axis. In the `lab_air` volume the z axis points
+down, so that z is the depth below the cryostat top, as in hades-metadata. The
+`lab_air` volume is rotated by 180 deg around the y axis in the `world` volume,
+so in world coordinates the z axis points up and the cryostat lies at negative
+z. The +y axis points to the front of the lead castle (port and sliding door),
+and the lateral sources are on the +y side of the cryostat.
 
 ## Physical volumes
 
@@ -54,3 +73,24 @@ plate, or the wrap resting on the crystal) are separated by a gap of 1 µm, and 
 daughter volume is kept 1 µm away from the surface of its mother. Geant4 cannot
 tell on which side of a shared surface a point is, and the gap is far too small
 to change the simulated physics.
+
+## Assumptions
+
+Where the metadata does not fix a position, the geometry assumes:
+
+- the closed end of the wrap rests on the detector front face, or on the
+  outermost foil. An open wrap (a sleeve) starts at the same depth. A wrap that
+  is longer than the space down to the inner bottom of the holder is cut at its
+  open end.
+- the foils on the detector front face are discs with the radius of the crystal.
+- the top of the bottom plate is 250 mm below the cryostat top, for all
+  detectors and tables.
+
+:::{important}
+
+Where the geometry of a run is uncertain (e.g. undocumented source holder
+dimensions, or a source position in the run configuration that does not match
+the setup), the program builds it with assumed values and logs a warning.
+Consider these warnings when using the geometry.
+
+:::

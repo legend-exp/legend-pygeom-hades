@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 
 def dump_gdml_cli(argv: list[str] | None = None) -> None:
+    """Command line program ``legend-pygeom-hades``."""
     args = _parse_cli_args(argv)
 
     logging.basicConfig()

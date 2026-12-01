@@ -12,10 +12,9 @@ from .solids import SAFETY_GAP_IN_MM, box, place
 def make_bottom_plate(
     plate: AttrsDict, registry: geant4.Registry, materials: HadesMaterialRegistry
 ) -> geant4.LogicalVolume:
-    """Create the bottom plate, a box with a cavity centered on its edge at y = +depth/2.
+    """Create the bottom plate, a box with a cavity centred on its edge at y = +depth/2.
 
-    `plate` is ``hardware/setup/bottom_plate``. The cavity goes through the
-    whole plate.
+    `plate` is ``hardware/setup/bottom_plate``.
     """
     slot = geant4.solid.Box(
         "castle_bottom_plate_aluminium_slot",
@@ -45,12 +44,7 @@ def place_lead_castle(
 ) -> None:
     """Build a lead castle and place it in `mother_lv`, with the base centred at `z` (mm).
 
-    `castle` is a design of ``hardware/setup/lead_castle``: the current castle
-    (``legend``, with port and sliding door) or the castle of the GERDA era
-    (``gerda``, with a copper plate between base and top block). The inner
-    cavity goes through the whole height of the base, and the port through the
-    whole front wall, from the bottom face of the base up to the port height.
-    z points down. The boxes cut out of the base extend past its faces.
+    `castle` is a design of ``hardware/setup/lead_castle``. z points down.
     """
     base = castle.base
     inner = castle.inner_cavity
