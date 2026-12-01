@@ -470,16 +470,17 @@ def place_source(
         floor = plate_top - holders[stack["plate"]].pocket_height_in_mm
 
         if source_type == "th_HS2":
-            # the lead plates lie in the pocket, the copper holder stands on them
-            # with the capsule tip on the plates
+            # the lead plates lie in the pocket, below the copper base, with the
+            # capsule tip on them. The base is wider than the pocket: it stands
+            # on the plates if they stick out of the pocket, else on the plate top
             plates = source.plates
+            base_face = max(floor + plates.height_in_mm + g, plate_top) + g
             place(
                 make_th_plates(plates, registry, materials),
                 mother_lv,
                 registry,
-                z=-(floor + g + plates.height_in_mm / 2),
+                z=-(base_face - g - plates.height_in_mm / 2),
             )
-            base_face = floor + plates.height_in_mm + 2 * g
             copper = source.copper
             copper_top = base_face + copper.height_in_mm + copper.bottom_height_in_mm
             place(source_lv, mother_lv, registry, x=x, y=y, z=-copper_top)
