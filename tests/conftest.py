@@ -111,11 +111,6 @@ def _geometry_configs() -> dict[str, tuple[AttrsDict, str | None]]:
                 "cryostat"
             ]["width_in_mm"] == 114.3:
                 reason = "source holder overlaps the 114.3 mm cryostat (legend-exp/hades-metadata#10)"
-            elif (
-                meas == "th_HS2_lat_psa"
-                and runs[run]["source_position"]["r_in_mm"] != 0
-            ):
-                reason = "lateral source with r_in_mm != 0 (legend-exp/legend-pygeom-hades#24)"
 
             configs[run_key] = (AttrsDict({"run_key": run_key}), reason)
     return configs
