@@ -1,7 +1,6 @@
 # legend-pygeom-hades
 
 [![PyPI](https://img.shields.io/pypi/v/legend-pygeom-hades?logo=pypi)](https://pypi.org/project/legend-pygeom-hades/)
-[![conda-forge](https://img.shields.io/conda/vn/conda-forge/legend-pygeom-hades.svg)](https://anaconda.org/conda-forge/legend-pygeom-hades)
 ![GitHub tag (latest by date)](https://img.shields.io/github/v/tag/legend-exp/legend-pygeom-hades?logo=git)
 [![GitHub Workflow Status](https://img.shields.io/github/checks-status/legend-exp/legend-pygeom-hades/main?label=main%20branch&logo=github)](https://github.com/legend-exp/legend-pygeom-hades/actions)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
@@ -14,10 +13,6 @@
 
 Geometry of the LEGEND HPGe detector test-stand at HADES for detector
 characterization.
-
-## Warning!
-
-> This is a work in progress and currently under heavy development.
 
 ## Getting started
 
