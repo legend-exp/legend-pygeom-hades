@@ -119,11 +119,9 @@ def construct(
     world_lv = geant4.LogicalVolume(world, "G4_Galactic", "world", reg)
     reg.setWorld(world_lv)
 
-    # place a box rotated 180 deg so the geometry is not upside down
+    # in the lab, z is the depth below the cryostat top
     lab = geant4.solid.Box("lab_air", 18, 18, 18, reg, "m")
     lab_lv = geant4.LogicalVolume(lab, "G4_AIR", "lab_air", reg)
-
-    place(lab_lv, world_lv, reg, rotation=(0, np.pi, 0))
 
     # the cryostat is a full aluminium cylinder, its walls are the part around
     # the vacuum cavity. Its top is at z = 0 in the lab.
@@ -209,6 +207,10 @@ def construct(
     profiles["detector"] = get_profile(detector_lv.solid, flip=True) | {
         "offset": z + cavity_centre
     }
+
+    # the world origin is the centre of the bottom (p+ side) face. The 180 deg
+    # rotations of the lab and of the detector cancel
+    place(lab_lv, world_lv, reg, z=z + cavity_centre, rotation=(0, np.pi, 0))
 
     # register the detector info for remage
     pv.set_pygeom_active_detector(
