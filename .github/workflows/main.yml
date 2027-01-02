@@ -49,10 +49,11 @@ jobs:
           python -m pytest -vvv
 
       - name: Setup LEGEND/HADES metadata
-        # secrets are not available in PRs from forks, so do not even attempt to clone metadata.
+        # secrets are not available in PRs from forks and Dependabot, so do not even attempt to clone metadata.
         if:
-          ${{ github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.owner.login == 'legend-exp' }}
+          ${{ github.actor != 'dependabot[bot]' && (github.event_name !=
+          'pull_request' || github.event.pull_request.head.repo.owner.login ==
+          'legend-exp') }}
         uses: ./.github/actions/setup-legend-hades-metadata
         with:
           token: ${{ secrets.CLONE_LEGEND_METADATA }}
@@ -77,10 +78,11 @@ jobs:
           pixi run -e test test-remage
 
       - name: Setup LEGEND/HADES metadata
-        # secrets are not available in PRs from forks, so do not even attempt to clone metadata.
+        # secrets are not available in PRs from forks and Dependabot, so do not even attempt to clone metadata.
         if:
-          ${{ github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.owner.login == 'legend-exp' }}
+          ${{ github.actor != 'dependabot[bot]' && (github.event_name !=
+          'pull_request' || github.event.pull_request.head.repo.owner.login ==
+          'legend-exp') }}
         uses: ./.github/actions/setup-legend-hades-metadata
         with:
           token: ${{ secrets.CLONE_LEGEND_METADATA }}
@@ -103,10 +105,11 @@ jobs:
           python-version: "3.12"
 
       - name: Setup LEGEND/HADES metadata
-        # secrets are not available in PRs from forks, so do not even attempt to clone metadata.
+        # secrets are not available in PRs from forks and Dependabot, so do not even attempt to clone metadata.
         if:
-          ${{ github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.owner.login == 'legend-exp' }}
+          ${{ github.actor != 'dependabot[bot]' && (github.event_name !=
+          'pull_request' || github.event.pull_request.head.repo.owner.login ==
+          'legend-exp') }}
         uses: ./.github/actions/setup-legend-hades-metadata
         with:
           token: ${{ secrets.CLONE_LEGEND_METADATA }}
@@ -136,10 +139,11 @@ jobs:
           python-version: "3.12"
 
       - name: Setup LEGEND/HADES metadata
-        # secrets are not available in PRs from forks, so do not even attempt to clone metadata.
+        # secrets are not available in PRs from forks and Dependabot, so do not even attempt to clone metadata.
         if:
-          ${{ github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.owner.login == 'legend-exp' }}
+          ${{ github.actor != 'dependabot[bot]' && (github.event_name !=
+          'pull_request' || github.event.pull_request.head.repo.owner.login ==
+          'legend-exp') }}
         uses: ./.github/actions/setup-legend-hades-metadata
         with:
           token: ${{ secrets.CLONE_LEGEND_METADATA }}
